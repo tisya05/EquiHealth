@@ -18,3 +18,10 @@ npm-debug.*
 *.mobileprovision
 *.orig.*
 web-build/
+
+# Backend
+backend/.env
+backend/index_embeddings.npy
+backend/index_chunks.json
+backend/venv/
+__pycache__/
