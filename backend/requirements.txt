@@ -1,6 +1,6 @@
-anthropic
-python-dotenv
-sentence-transformers
-chromadb
 fastapi
 uvicorn
+google-genai
+numpy
+python-dotenv
+sentence-transformers
