@@ -5,10 +5,11 @@ import Slider from '@react-native-community/slider';
 import { useApp } from '../context/AppContext';
 import { illnessData, illnessOptions } from '../data/illnessData';
 import { t } from '../i18n/translations';
-import { colors, fonts, radius, scale, scaledFont, spacing, type } from '../theme';
-import { Button, Card, Chip, Screen, SectionTitle } from '../components/ui';
+import { colors, fonts, radius, scale, scaledFont, spacing } from '../theme';
+import { Button, Card, Chip, Screen, SectionTitle, useType } from '../components/ui';
 
 export default function SettingsScreen({ navigation }) {
+  const type = useType();
   const { language, selectedIllnesses, user, textScale, updateSettings } = useApp();
   const [langChoice, setLangChoice] = useState(language);
   const [illnessChoices, setIllnessChoices] = useState(selectedIllnesses);

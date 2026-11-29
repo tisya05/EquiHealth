@@ -5,12 +5,13 @@ import { Picker } from '@react-native-picker/picker';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
-import { colors, fonts, radius, scale, spacing, type } from '../theme';
-import { Button, Card, FieldLabel, Screen, SectionTitle } from '../components/ui';
+import { colors, fonts, radius, scale, spacing } from '../theme';
+import { Button, Card, FieldLabel, Screen, SectionTitle, useType } from '../components/ui';
 
 const mealKeys = ['breakfast', 'lunch', 'dinner'];
 
 export default function MedicalAlertsScreen({ navigation }) {
+  const type = useType();
   const { language, textScale, reminders, mealReminders, medicationCatalog, selectedMedications, addReminder, updateMealReminder, removeReminder } = useApp();
   const [selectedMed, setSelectedMed] = useState('');
   const [time, setTime] = useState(() => {

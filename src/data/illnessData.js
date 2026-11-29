@@ -216,75 +216,10 @@ export const illnessData = {
         warningLines: ['उपयोग से पहले किडनी स्थिति डॉक्टर से जांचें।']
       }
     }
-  },
-  asthma: {
-    labels: {
-      en: 'Asthma',
-      hi: 'दमा'
-    },
-    medications: {
-      en: ['Salbutamol inhaler', 'Budesonide inhaler'],
-      hi: ['साल्बुटामोल इनहेलर', 'बुडेसोनाइड इनहेलर']
-    },
-    diet: {
-      en: ['Hydration and anti-inflammatory foods', 'Avoid trigger foods if identified'],
-      hi: ['पर्याप्त पानी और सूजन-रोधी भोजन', 'यदि ट्रिगर भोजन पता हो तो उनसे बचें']
-    },
-    dietPlan: {
-      en: {
-        subtitle: 'For breathing support',
-        tags: ['Hydration', 'Anti-inflammatory', 'Balanced'],
-        meals: {
-          breakfast: { title: 'Breakfast', description: 'Warm porridge and fruit', meta: 'Easy to digest' },
-          lunch: { title: 'Lunch', description: 'Dal, rice, cooked vegetables', meta: 'Balanced nutrients' },
-          dinner: { title: 'Dinner', description: 'Soup, roti, light sabzi', meta: 'Light evening meal' }
-        }
-      },
-      hi: {
-        subtitle: 'सांस समर्थन के लिए',
-        tags: ['हाइड्रेशन', 'सूजन-रोधी', 'संतुलित'],
-        meals: {
-          breakfast: { title: 'नाश्ता', description: 'गरम दलिया और फल', meta: 'आसान पाचन' },
-          lunch: { title: 'दोपहर का भोजन', description: 'दाल, चावल, पकी सब्जियां', meta: 'संतुलित पोषण' },
-          dinner: { title: 'रात का भोजन', description: 'सूप, रोटी, हल्की सब्ज़ी', meta: 'हल्का शाम भोजन' }
-        }
-      }
-    },
-    info: {
-      en: {
-        overview: ['Detailed asthma info will be added by your next dataset.'],
-        categories: ['Dataset pending'],
-        types: ['Dataset pending'],
-        lifestyle: ['Avoid known triggers', 'Use inhalers as prescribed'],
-        sources: []
-      },
-      hi: {
-        overview: ['अगले डेटा सेट के साथ दमा की विस्तृत जानकारी जोड़ी जाएगी।'],
-        categories: ['डेटासेट लंबित'],
-        types: ['डेटासेट लंबित'],
-        lifestyle: ['ज्ञात ट्रिगर से बचें', 'निर्धारित इनहेलर का उपयोग करें'],
-        sources: []
-      }
-    },
-    infoCard: {
-      en: {
-        whatIsTitle: 'What is Asthma?',
-        whatIsLines: ['Asthma causes airway inflammation and breathing difficulty.'],
-        medicationTitle: 'Salbutamol Inhaler (Brief)',
-        medicationLines: ['Use: relieves sudden breathing symptoms quickly.'],
-        warningTitle: 'Contraindication Alert',
-        warningLines: ['If frequent use is needed, consult clinician for long-term control.']
-      },
-      hi: {
-        whatIsTitle: 'दमा क्या है?',
-        whatIsLines: ['दमा में वायुमार्ग में सूजन और सांस लेने में कठिनाई होती है।'],
-        medicationTitle: 'साल्बुटामोल इनहेलर (संक्षेप)',
-        medicationLines: ['उपयोग: अचानक सांस की तकलीफ में त्वरित राहत।'],
-        warningTitle: 'सावधानी अलर्ट',
-        warningLines: ['बार-बार जरूरत हो तो दीर्घकालिक नियंत्रण के लिए डॉक्टर से मिलें।']
-      }
-    }
   }
 };
 
-export const illnessOptions = ['hypertension', 'diabetes', 'asthma'];
+export const illnessOptions = ['hypertension', 'diabetes'];
+
+// Drops conditions the app no longer supports (e.g. 'asthma' saved by older versions).
+export const sanitizeIllnesses = (list) => (Array.isArray(list) ? list.filter((k) => illnessData[k]) : []);

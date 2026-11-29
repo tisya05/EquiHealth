@@ -21,6 +21,7 @@ import MedicalAlertsScreen from './src/screens/MedicalAlertsScreen';
 import DietPlansScreen from './src/screens/DietPlansScreen';
 import DiseaseInfoScreen from './src/screens/DiseaseInfoScreen';
 import AllLogsScreen from './src/screens/AllLogsScreen';
+import AskScreen from './src/screens/AskScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { t } from './src/i18n/translations';
 import { useApp } from './src/context/AppContext';
@@ -128,6 +129,7 @@ export default function App() {
             <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
             <Stack.Screen name="DiseaseInfo" component={DiseaseInfoScreen} />
             <Stack.Screen name="AllLogs" component={AllLogsScreen} />
+            <Stack.Screen name="Ask" component={AskScreen} />
           </Stack.Navigator>
         </NavigationContainer>
       </AppProvider>

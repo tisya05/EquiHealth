@@ -106,7 +106,25 @@ export const translations = {
     systolic: 'Systolic',
     diastolic: 'Diastolic',
     glucose: 'Glucose',
-    cholesterolLdl: 'Cholesterol (LDL)'
+    cholesterolLdl: 'Cholesterol (LDL)',
+    askTitle: 'Ask a health question',
+    askHomeSubtitle: 'Get simple answers about your condition',
+    askSubtitle: 'Ask in your own words. Answers come from trusted health information about your conditions.',
+    askPlaceholder: 'For example: What foods help lower blood pressure?',
+    askSend: 'Ask',
+    askThinking: 'Finding an answer…',
+    askYou: 'You',
+    askAssistant: 'EquiHealth',
+    askFallback: "I don't have information on that. Please ask your doctor or pharmacist. If this is an emergency, call 911.",
+    askError: 'Could not reach the health assistant. Please check your internet and try again.',
+    askNotConfigured: 'The health assistant is not set up yet (EXPO_PUBLIC_API_URL is missing).',
+    askDisclaimer: 'This is general information, not medical advice. It does not replace your doctor.',
+    askEmergencyCall: 'Call 911',
+    askSuggestions: 'You can ask',
+    askSuggest1: 'What is stage 2 hypertension?',
+    askSuggest2: 'What does insulin do?',
+    askSuggest3: 'What lifestyle changes help blood pressure?',
+    askClear: 'Clear conversation'
   },
   hi: {
     appName: 'इक्वीहेल्थ',
@@ -215,7 +233,25 @@ export const translations = {
     systolic: 'सिस्टोलिक',
     diastolic: 'डायस्टोलिक',
     glucose: 'ग्लूकोज',
-    cholesterolLdl: 'कोलेस्ट्रॉल (LDL)'
+    cholesterolLdl: 'कोलेस्ट्रॉल (LDL)',
+    askTitle: 'स्वास्थ्य प्रश्न पूछें',
+    askHomeSubtitle: 'अपनी बीमारी के बारे में आसान जवाब पाएं',
+    askSubtitle: 'अपने शब्दों में पूछें। जवाब आपकी बीमारी की भरोसेमंद स्वास्थ्य जानकारी से आते हैं।',
+    askPlaceholder: 'उदाहरण: रक्तचाप कम करने में कौन सा भोजन मदद करता है?',
+    askSend: 'पूछें',
+    askThinking: 'जवाब ढूंढ रहे हैं…',
+    askYou: 'आप',
+    askAssistant: 'इक्वीहेल्थ',
+    askFallback: 'मेरे पास इसकी जानकारी नहीं है। कृपया अपने डॉक्टर या फार्मासिस्ट से पूछें। आपातकाल में 911 पर कॉल करें।',
+    askError: 'स्वास्थ्य सहायक से संपर्क नहीं हो सका। कृपया इंटरनेट जांचें और फिर से कोशिश करें।',
+    askNotConfigured: 'स्वास्थ्य सहायक अभी सेट नहीं है (EXPO_PUBLIC_API_URL नहीं मिला)।',
+    askDisclaimer: 'यह सामान्य जानकारी है, चिकित्सा सलाह नहीं। यह आपके डॉक्टर की जगह नहीं लेता।',
+    askEmergencyCall: '911 पर कॉल करें',
+    askSuggestions: 'आप पूछ सकते हैं',
+    askSuggest1: 'स्टेज 2 उच्च रक्तचाप क्या है?',
+    askSuggest2: 'इंसुलिन क्या करता है?',
+    askSuggest3: 'रक्तचाप के लिए जीवनशैली में क्या बदलाव करें?',
+    askClear: 'बातचीत साफ़ करें'
   }
 };
 

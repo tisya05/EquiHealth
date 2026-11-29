@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
-import { illnessData } from '../data/illnessData';
+import { illnessData, sanitizeIllnesses } from '../data/illnessData';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -118,11 +118,12 @@ export function AppProvider({ children }) {
 
       if (storedLanguage) setLanguage(storedLanguage);
 
-      const illnessList = parseJSON(storedIllnesses, null);
-      if (Array.isArray(illnessList) && illnessList.length) {
+      const illnessList = sanitizeIllnesses(parseJSON(storedIllnesses, null));
+      const legacyList = sanitizeIllnesses(legacyIllness ? [legacyIllness] : []);
+      if (illnessList.length) {
         setSelectedIllnesses(illnessList);
-      } else if (legacyIllness) {
-        setSelectedIllnesses([legacyIllness]);
+      } else if (legacyList.length) {
+        setSelectedIllnesses(legacyList);
       }
 
       setSelectedMedications(parseJSON(storedSelectedMedications, []));
@@ -179,7 +180,7 @@ export function AppProvider({ children }) {
   };
 
   const saveIllnesses = async (illnesses) => {
-    const cleaned = Array.from(new Set(illnesses)).filter(Boolean);
+    const cleaned = sanitizeIllnesses(Array.from(new Set(illnesses)));
     const next = cleaned.length ? cleaned : ['hypertension'];
     setSelectedIllnesses(next);
     await AsyncStorage.setItem(STORAGE_KEYS.illnesses, JSON.stringify(next));

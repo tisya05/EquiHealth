@@ -2,10 +2,11 @@ import React, { useLayoutEffect, useState } from 'react';
 import { Alert, StyleSheet, Switch, Text, View } from 'react-native';
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
-import { colors, spacing, type } from '../theme';
-import { Button, Card, FieldLabel, Input, Screen } from '../components/ui';
+import { colors, spacing } from '../theme';
+import { Button, Card, FieldLabel, Input, Screen, useType } from '../components/ui';
 
 export default function ProfileSetupScreen({ navigation }) {
+  const type = useType();
   const { language, completeProfileSetup, textScale } = useApp();
   const [age, setAge] = useState('');
   const [largeText, setLargeText] = useState(true);

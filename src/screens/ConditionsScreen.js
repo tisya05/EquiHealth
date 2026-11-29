@@ -4,10 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { illnessData, illnessOptions } from '../data/illnessData';
 import { t } from '../i18n/translations';
-import { colors, radius, scale, spacing, type } from '../theme';
-import { Card, CheckRow, Chip, Input, Screen, SectionTitle } from '../components/ui';
+import { colors, radius, scale, spacing } from '../theme';
+import { Card, CheckRow, Chip, Input, Screen, SectionTitle, useType } from '../components/ui';
 
 export default function ConditionsScreen({ navigation }) {
+  const type = useType();
   const { language, selectedIllnesses, toggleIllness, selectedMedications, getCombinedMedications, toggleMedicationSelection, addCustomMedication, textScale } = useApp();
   const [customMed, setCustomMed] = React.useState('');
 

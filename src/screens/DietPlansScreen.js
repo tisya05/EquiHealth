@@ -3,8 +3,8 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
-import { colors, fonts, radius, scale, spacing, type } from '../theme';
-import { Card, Screen } from '../components/ui';
+import { colors, fonts, radius, scale, spacing } from '../theme';
+import { Card, Screen, useFontSize, useType } from '../components/ui';
 
 const mealIcons = {
   breakfast: 'sunny-outline',
@@ -13,6 +13,8 @@ const mealIcons = {
 };
 
 export default function DietPlansScreen({ navigation }) {
+  const type = useType();
+  const fs = useFontSize();
   const { language, textScale, getDietPlan, mealChecklist, toggleMealTaken } = useApp();
 
   useLayoutEffect(() => {
@@ -28,7 +30,7 @@ export default function DietPlansScreen({ navigation }) {
         <View style={styles.tagRow}>
           {plan.tags.map((tag, idx) => (
             <View key={`${tag}_${idx}`} style={[styles.tag, idx === 0 && styles.tagPrimary]}>
-              <Text style={[styles.tagText, idx === 0 && { color: colors.greenText }]}>{tag}</Text>
+              <Text style={[styles.tagText, { fontSize: fs(15) }, idx === 0 && { color: colors.greenText }]}>{tag}</Text>
             </View>
           ))}
         </View>
@@ -52,7 +54,7 @@ export default function DietPlansScreen({ navigation }) {
                 accessibilityState={{ checked: done }}
                 accessibilityLabel={t(language, mealKey)}
               >
-                <Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={scale(30)} color={done ? colors.green : colors.borderStrong} />
+                <Ionicons name={done ? 'checkmark-circle' : 'ellipse-outline'} size={scale(34)} color={done ? colors.green : colors.borderStrong} />
               </Pressable>
             </View>
             <Text style={[type.body, styles.mealDescription]}>{meal.description}</Text>
@@ -73,7 +75,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md
   },
   tagPrimary: { backgroundColor: colors.greenSoft },
-  tagText: { fontFamily: fonts.medium, fontSize: scale(13), color: colors.textMuted },
+  tagText: { fontFamily: fonts.medium, color: colors.textMuted },
   mealHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   mealIcon: {
     width: scale(36),

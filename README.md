@@ -26,6 +26,7 @@ Copy `.env.example` to `.env` and fill in the values. `.env` is gitignored, so n
 |---|---|
 | `EXPO_PUBLIC_SUPABASE_URL` | Supabase project URL |
 | `EXPO_PUBLIC_SUPABASE_ANON_KEY` | Supabase anon (public) key |
+| `EXPO_PUBLIC_API_URL` | RAG backend for "Ask a health question" (see `backend/README.md`). Use your computer's LAN IP on a phone |
 
 Only variables starting with `EXPO_PUBLIC_` reach the app, and anything in them can be read from the app bundle. Don't put secret keys there.
 
@@ -54,7 +55,7 @@ Only variables starting with `EXPO_PUBLIC_` reach the app, and anything in them 
 - ♿ **Accessibility:** adjustable text size
 - 💊 **Health tracking:** medications, meals, blood pressure, glucose and cholesterol logs
 - ⏰ **Reminders:** daily local notifications for medications and meals
-- 📊 **Condition info:** hypertension, diabetes and asthma diet plans and education
+- 📊 **Condition info:** hypertension and diabetes diet plans and education, plus an "Ask a question" assistant backed by the RAG service in `backend/`
 - 🎨 **Clean light theme:** white background, blue and green accents, the [Atkinson Hyperlegible Next](https://www.brailleinstitute.org/freefont/) font (built for low-vision readability)
 
 ## 🛠️ Tech Stack

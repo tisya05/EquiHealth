@@ -1,17 +1,32 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, fonts, radius, scale, scaledFont, spacing, type } from '../theme';
+import { useApp } from '../context/AppContext';
+import { colors, fonts, makeType, radius, scale, scaledFont, spacing } from '../theme';
+
+// Type styles scaled by the user's text-size setting. Use this instead of
+// importing `type` from theme so Settings -> Text size applies everywhere.
+export function useType() {
+  const { textScale } = useApp();
+  return useMemo(() => makeType(textScale || 1), [textScale]);
+}
+
+// For one-off font sizes in screen styles: fs(19) -> scaled font size.
+export function useFontSize() {
+  const { textScale } = useApp();
+  return (size) => scaledFont(size, textScale || 1);
+}
 
 // Page wrapper: white background, consistent padding, optional large title.
 // Use `safeTop` on screens without a navigation header (tabs, Language).
-export function Screen({ title, subtitle, textScale = 1, safeTop = false, children, contentStyle }) {
+export function Screen({ title, subtitle, safeTop = false, children, contentStyle, scrollRef }) {
+  const type = useType();
   return (
     <SafeAreaView edges={safeTop ? ['top'] : []} style={styles.screen}>
-      <ScrollView contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
+      <ScrollView ref={scrollRef} contentContainerStyle={[styles.content, contentStyle]} keyboardShouldPersistTaps="handled">
         {title ? (
-          <Text style={[type.title, { fontSize: scaledFont(28, textScale), lineHeight: scaledFont(34, textScale) }]} accessibilityRole="header">
+          <Text style={type.title} accessibilityRole="header">
             {title}
           </Text>
         ) : null}
@@ -46,10 +61,29 @@ export function Card({ tone = 'default', style, children, onPress, accessibility
 }
 
 export function SectionTitle({ children, style }) {
+  const type = useType();
   return (
     <Text style={[type.heading, styles.sectionTitle, style]} accessibilityRole="header">
       {children}
     </Text>
+  );
+}
+
+// A tappable row card with an icon tile, title, optional subtitle and chevron.
+// Used for navigation entries (e.g. "Ask a health question", "Logs").
+export function NavCard({ icon, title, subtitle, tint = colors.blueText, bg = colors.blueSoft, tone = 'plain', onPress }) {
+  const type = useType();
+  return (
+    <Card tone={tone} onPress={onPress} accessibilityLabel={title} style={styles.navCard}>
+      <View style={[styles.iconTile, { backgroundColor: bg }]}>
+        <Ionicons name={icon} size={scale(24)} color={tint} />
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={type.bodyStrong}>{title}</Text>
+        {subtitle ? <Text style={type.muted}>{subtitle}</Text> : null}
+      </View>
+      <Ionicons name="chevron-forward" size={scale(22)} color={colors.textMuted} />
+    </Card>
   );
 }
 
@@ -61,6 +95,7 @@ const buttonVariants = {
 };
 
 export function Button({ label, onPress, variant = 'primary', icon, small = false, style, disabled }) {
+  const fs = useFontSize();
   const v = buttonVariants[variant];
   return (
     <Pressable
@@ -68,6 +103,7 @@ export function Button({ label, onPress, variant = 'primary', icon, small = fals
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={label}
+      accessibilityState={{ disabled: !!disabled }}
       style={({ pressed }) => [
         styles.button,
         small && styles.buttonSmall,
@@ -76,13 +112,14 @@ export function Button({ label, onPress, variant = 'primary', icon, small = fals
         style
       ]}
     >
-      {icon ? <Ionicons name={icon} size={scale(small ? 16 : 20)} color={v.fg} /> : null}
-      <Text style={[styles.buttonText, small && styles.buttonTextSmall, { color: v.fg }]}>{label}</Text>
+      {icon ? <Ionicons name={icon} size={scale(small ? 18 : 22)} color={v.fg} /> : null}
+      <Text style={[styles.buttonText, { color: v.fg, fontSize: fs(small ? 16 : 18) }]}>{label}</Text>
     </Pressable>
   );
 }
 
 export function Chip({ label, selected, onPress, tone = 'blue' }) {
+  const fs = useFontSize();
   const accent = tone === 'green' ? colors.green : colors.blue;
   return (
     <Pressable
@@ -95,22 +132,25 @@ export function Chip({ label, selected, onPress, tone = 'blue' }) {
         pressed && styles.pressed
       ]}
     >
-      {selected ? <Ionicons name="checkmark" size={scale(16)} color={colors.onAccent} /> : null}
-      <Text style={[styles.chipText, selected && { color: colors.onAccent }]}>{label}</Text>
+      {selected ? <Ionicons name="checkmark" size={scale(18)} color={colors.onAccent} /> : null}
+      <Text style={[styles.chipText, { fontSize: fs(16) }, selected && { color: colors.onAccent }]}>{label}</Text>
     </Pressable>
   );
 }
 
 export function Input({ style, ...props }) {
-  return <TextInput placeholderTextColor={colors.placeholder} style={[styles.input, style]} {...props} />;
+  const fs = useFontSize();
+  return <TextInput placeholderTextColor={colors.placeholder} style={[styles.input, { fontSize: fs(17) }, style]} {...props} />;
 }
 
 export function FieldLabel({ children }) {
+  const type = useType();
   return <Text style={[type.label, styles.fieldLabel]}>{children}</Text>;
 }
 
 // A tappable row with a check circle: used for medication and meal checklists.
 export function CheckRow({ label, checked, onPress }) {
+  const type = useType();
   return (
     <Pressable
       onPress={onPress}
@@ -120,7 +160,7 @@ export function CheckRow({ label, checked, onPress }) {
     >
       <Ionicons
         name={checked ? 'checkmark-circle' : 'ellipse-outline'}
-        size={scale(26)}
+        size={scale(28)}
         color={checked ? colors.green : colors.borderStrong}
       />
       <Text style={[type.body, styles.checkLabel, checked && styles.checkLabelDone]}>{label}</Text>
@@ -130,30 +170,38 @@ export function CheckRow({ label, checked, onPress }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, paddingBottom: spacing.xl * 2, gap: spacing.md },
-  subtitle: { marginTop: -spacing.xs, marginBottom: spacing.xs },
+  content: { padding: spacing.lg + spacing.xs, paddingBottom: spacing.xl * 2, gap: spacing.lg },
+  subtitle: { marginTop: -spacing.sm },
   card: {
     borderRadius: radius.lg,
     borderWidth: 1,
-    padding: spacing.lg
+    padding: spacing.lg + spacing.xs
   },
-  sectionTitle: { marginTop: spacing.sm },
+  sectionTitle: { marginTop: spacing.md, marginBottom: -spacing.xs },
   pressed: { opacity: 0.7 },
+  navCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  iconTile: {
+    width: scale(48),
+    height: scale(48),
+    borderRadius: radius.md,
+    alignItems: 'center',
+    justifyContent: 'center'
+  },
   button: {
-    minHeight: scale(52),
+    minHeight: scale(56),
     borderRadius: radius.md,
     borderWidth: 1.5,
     paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm
   },
-  buttonSmall: { minHeight: scale(40), paddingHorizontal: spacing.md, borderRadius: radius.sm },
-  buttonText: { fontFamily: fonts.semibold, fontSize: scale(17) },
-  buttonTextSmall: { fontSize: scale(15) },
+  buttonSmall: { minHeight: scale(44), paddingHorizontal: spacing.md, borderRadius: radius.sm },
+  buttonText: { fontFamily: fonts.semibold, flexShrink: 1, textAlign: 'center' },
   chip: {
-    minHeight: scale(44),
+    minHeight: scale(48),
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
@@ -163,26 +211,26 @@ const styles = StyleSheet.create({
     borderColor: colors.borderStrong,
     backgroundColor: colors.background
   },
-  chipText: { fontFamily: fonts.medium, fontSize: scale(15), color: colors.text },
+  chipText: { fontFamily: fonts.medium, color: colors.text },
   input: {
-    minHeight: scale(52),
+    minHeight: scale(56),
     backgroundColor: colors.background,
     borderWidth: 1.5,
     borderColor: colors.borderStrong,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
     fontFamily: fonts.regular,
-    fontSize: scale(16),
     color: colors.text
   },
   fieldLabel: { marginBottom: -spacing.xs },
   checkRow: {
-    minHeight: scale(48),
+    minHeight: scale(52),
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.xs
   },
   checkLabel: { flex: 1 },
-  checkLabelDone: { color: colors.textMuted, textDecorationLine: 'line-through' }
+  // No strike-through: it hurts legibility for low-vision users; the green check carries the state.
+  checkLabelDone: { color: colors.textMuted }
 });

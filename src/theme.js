@@ -58,11 +58,31 @@ export const spacing = {
   xl: scale(24)
 };
 
-export const type = {
-  title: { fontFamily: fonts.bold, fontSize: scale(28), lineHeight: scale(34), color: colors.text },
-  heading: { fontFamily: fonts.semibold, fontSize: scale(19), lineHeight: scale(25), color: colors.text },
-  body: { fontFamily: fonts.regular, fontSize: scale(16), lineHeight: scale(23), color: colors.text },
-  bodyStrong: { fontFamily: fonts.semibold, fontSize: scale(16), lineHeight: scale(23), color: colors.text },
-  muted: { fontFamily: fonts.regular, fontSize: scale(15), lineHeight: scale(21), color: colors.textMuted },
-  label: { fontFamily: fonts.medium, fontSize: scale(14), lineHeight: scale(19), color: colors.textMuted }
+// Base type ramp (unscaled). Sized for older readers: body text is 17pt with
+// ~1.45 line height, and nothing the user must read is smaller than 15pt.
+const typeRamp = {
+  title: { font: 'bold', size: 28, line: 36, color: 'text' },
+  heading: { font: 'semibold', size: 20, line: 27, color: 'text' },
+  body: { font: 'regular', size: 17, line: 25, color: 'text' },
+  bodyStrong: { font: 'semibold', size: 17, line: 25, color: 'text' },
+  muted: { font: 'regular', size: 16, line: 23, color: 'textMuted' },
+  label: { font: 'medium', size: 15, line: 21, color: 'textMuted' }
 };
+
+// Build the type styles for a given user text scale (Settings -> Text size).
+// Screens should get these via `useType()` from components/ui so the
+// setting applies everywhere; `type` below is the unscaled default.
+export const makeType = (textScale = 1) =>
+  Object.fromEntries(
+    Object.entries(typeRamp).map(([k, v]) => [
+      k,
+      {
+        fontFamily: fonts[v.font],
+        fontSize: scaledFont(v.size, textScale),
+        lineHeight: scaledFont(v.line, textScale),
+        color: colors[v.color]
+      }
+    ])
+  );
+
+export const type = makeType(1);

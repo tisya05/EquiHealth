@@ -3,12 +3,14 @@ import { Alert, StyleSheet, Text, View } from 'react-native';
 import Slider from '@react-native-community/slider';
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
-import { colors, fonts, scale, spacing, type } from '../theme';
-import { Button, Card, Chip, Input, Screen } from '../components/ui';
+import { colors, fonts, spacing } from '../theme';
+import { Button, Card, Chip, Input, Screen, useFontSize, useType } from '../components/ui';
 
 const tabs = ['bloodPressure', 'bloodGlucose', 'cholesterol', 'medication', 'meals'];
 
 export default function AllLogsScreen({ navigation }) {
+  const type = useType();
+  const fs = useFontSize();
   const { language, textScale, metricLogs, medicationHistory, mealHistory, selectedMedications, medicationCatalog, addMetricLog, addMedicationLog } = useApp();
   const [activeTab, setActiveTab] = useState('bloodPressure');
   const [expanded, setExpanded] = useState(false);
@@ -120,7 +122,7 @@ export default function AllLogsScreen({ navigation }) {
 
       <Card tone="blue">
         <Text style={[type.label, { color: colors.blueText }]}>{t(language, 'lastRecorded')} · {tabLabel[activeTab]}</Text>
-        <Text style={styles.mainValue}>{last?.value || t(language, 'none')}</Text>
+        <Text style={[styles.mainValue, { fontSize: fs(30), lineHeight: fs(38) }]}>{last?.value || t(language, 'none')}</Text>
         <Text style={type.muted}>{last?.note || t(language, 'noHistory')}</Text>
       </Card>
 
@@ -130,19 +132,19 @@ export default function AllLogsScreen({ navigation }) {
 
           {activeTab === 'bloodPressure' ? (
             <View>
-              <Text style={styles.sliderLabel}>{t(language, 'systolic')}: <Text style={styles.sliderValue}>{Math.round(sysValue)}</Text></Text>
+              <Text style={[type.label, styles.sliderLabel]}>{t(language, 'systolic')}: <Text style={[styles.sliderValue, { fontSize: fs(18) }]}>{Math.round(sysValue)}</Text></Text>
               <Slider minimumValue={90} maximumValue={200} step={1} value={sysValue} onValueChange={setSysValue} {...sliderColors} />
-              <Text style={styles.sliderLabel}>{t(language, 'diastolic')}: <Text style={styles.sliderValue}>{Math.round(diaValue)}</Text></Text>
+              <Text style={[type.label, styles.sliderLabel]}>{t(language, 'diastolic')}: <Text style={[styles.sliderValue, { fontSize: fs(18) }]}>{Math.round(diaValue)}</Text></Text>
               <Slider minimumValue={50} maximumValue={130} step={1} value={diaValue} onValueChange={setDiaValue} {...sliderColors} />
             </View>
           ) : activeTab === 'bloodGlucose' ? (
             <View>
-              <Text style={styles.sliderLabel}>{t(language, 'glucose')}: <Text style={styles.sliderValue}>{Math.round(sugarValue)} mg/dL</Text></Text>
+              <Text style={[type.label, styles.sliderLabel]}>{t(language, 'glucose')}: <Text style={[styles.sliderValue, { fontSize: fs(18) }]}>{Math.round(sugarValue)} mg/dL</Text></Text>
               <Slider minimumValue={70} maximumValue={260} step={1} value={sugarValue} onValueChange={setSugarValue} {...sliderColors} />
             </View>
           ) : activeTab === 'cholesterol' ? (
             <View>
-              <Text style={styles.sliderLabel}>{t(language, 'cholesterolLdl')}: <Text style={styles.sliderValue}>{Math.round(cholValue)}</Text></Text>
+              <Text style={[type.label, styles.sliderLabel]}>{t(language, 'cholesterolLdl')}: <Text style={[styles.sliderValue, { fontSize: fs(18) }]}>{Math.round(cholValue)}</Text></Text>
               <Slider minimumValue={70} maximumValue={240} step={1} value={cholValue} onValueChange={setCholValue} {...sliderColors} />
             </View>
           ) : (
@@ -199,9 +201,9 @@ export default function AllLogsScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   tabsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
-  mainValue: { fontFamily: fonts.bold, fontSize: scale(28), lineHeight: scale(34), color: colors.text, marginVertical: spacing.xs },
+  mainValue: { fontFamily: fonts.bold, color: colors.text, marginVertical: spacing.xs },
   addTitle: { marginBottom: spacing.sm },
-  sliderLabel: { ...type.label, marginTop: spacing.sm },
+  sliderLabel: { marginTop: spacing.md },
   sliderValue: { fontFamily: fonts.semibold, color: colors.text },
   pillsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, marginTop: spacing.sm },
   noteInput: { marginTop: spacing.md },

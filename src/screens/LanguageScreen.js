@@ -4,10 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { illnessData, illnessOptions } from '../data/illnessData';
 import { t } from '../i18n/translations';
-import { colors, fonts, scale, scaledFont, spacing, type } from '../theme';
-import { Button, Card, Chip, Screen, SectionTitle } from '../components/ui';
+import { colors, fonts, scale, scaledFont, spacing } from '../theme';
+import { Button, Card, Chip, Screen, SectionTitle, useType } from '../components/ui';
 
 export default function LanguageScreen({ navigation }) {
+  const type = useType();
   const { language, saveLanguage, saveIllnesses, selectedIllnesses, isReady, user, profileComplete, textScale } = useApp();
   const [choice, setChoice] = useState(language || 'en');
   const [illnessChoice, setIllnessChoice] = useState(selectedIllnesses || ['hypertension']);

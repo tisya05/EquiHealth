@@ -4,10 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { illnessData } from '../data/illnessData';
 import { t } from '../i18n/translations';
-import { colors, scale, spacing, type } from '../theme';
-import { Button, Card, Chip, Screen } from '../components/ui';
+import { colors, scale, spacing } from '../theme';
+import { Button, Card, Chip, NavCard, Screen, useType } from '../components/ui';
 
 function InfoCard({ tone, icon, iconColor, title, lines }) {
+  const type = useType();
   return (
     <Card tone={tone}>
       <View style={styles.cardHeader}>
@@ -46,6 +47,13 @@ export default function DiseaseInfoScreen({ navigation }) {
       <InfoCard tone="blue" icon="information-circle-outline" iconColor={colors.blueText} title={info?.whatIsTitle} lines={info?.whatIsLines} />
       <InfoCard tone="green" icon="medkit-outline" iconColor={colors.greenText} title={info?.medicationTitle} lines={info?.medicationLines} />
       <InfoCard tone="warning" icon="warning-outline" iconColor={colors.warning} title={info?.warningTitle} lines={info?.warningLines} />
+
+      <NavCard
+        icon="chatbubble-ellipses-outline"
+        title={t(language, 'askTitle')}
+        subtitle={t(language, 'askHomeSubtitle')}
+        onPress={() => navigation.navigate('Ask')}
+      />
 
       {language !== 'hi' ? (
         <Button variant="secondary" icon="language-outline" label={t(language, 'readInHindi')} onPress={() => saveLanguage('hi')} />
