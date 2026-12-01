@@ -24,12 +24,16 @@ const STORAGE_KEYS = {
   mealReminders: 'eh_meal_reminders',
   textScale: 'eh_text_scale',
   mealHistory: 'eh_meal_history',
-  mealChecklist: 'eh_meal_checklist'
+  mealChecklist: 'eh_meal_checklist',
+  mealPicks: 'eh_meal_picks',
+  vegOnly: 'eh_veg_only'
 };
 
 const AppContext = createContext(null);
 
-const defaultMealChecklist = { breakfast: false, lunch: false, dinner: false };
+// Meal checkmarks and picks belong to one day; they reset the next day.
+const todayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const defaultMealChecklist = { date: null };
 const defaultMealReminders = {
   breakfast: { id: null, hour: 8, minute: 0 },
   lunch: { id: null, hour: 13, minute: 0 },
@@ -65,11 +69,13 @@ export function AppProvider({ children }) {
   const [accessibility, setAccessibility] = useState({ largeText: false, voiceAssist: false });
   const [mealHistory, setMealHistory] = useState([]);
   const [mealChecklist, setMealChecklist] = useState(defaultMealChecklist);
+  const [mealPicksState, setMealPicksState] = useState({ date: null, picks: {} });
+  const [vegOnly, setVegOnlyState] = useState(false);
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
     const init = async () => {
-      const [storedLanguage, storedIllnesses, legacyIllness, storedMealReminders, storedTextScale, storedMealHistory, storedMealChecklist] =
+      const [storedLanguage, storedIllnesses, legacyIllness, storedMealReminders, storedTextScale, storedMealHistory, storedMealChecklist, storedMealPicks, storedVegOnly] =
         await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.language),
           AsyncStorage.getItem(STORAGE_KEYS.illnesses),
@@ -77,7 +83,9 @@ export function AppProvider({ children }) {
           AsyncStorage.getItem(STORAGE_KEYS.mealReminders),
           AsyncStorage.getItem(STORAGE_KEYS.textScale),
           AsyncStorage.getItem(STORAGE_KEYS.mealHistory),
-          AsyncStorage.getItem(STORAGE_KEYS.mealChecklist)
+          AsyncStorage.getItem(STORAGE_KEYS.mealChecklist),
+          AsyncStorage.getItem(STORAGE_KEYS.mealPicks),
+          AsyncStorage.getItem(STORAGE_KEYS.vegOnly)
         ]);
 
       if (storedLanguage) setLanguage(storedLanguage);
@@ -90,6 +98,8 @@ export function AppProvider({ children }) {
       setTextScale(Math.max(0.9, Math.min(1.4, Number(storedTextScale) || 1)));
       setMealHistory(parseJSON(storedMealHistory, []));
       setMealChecklist(parseJSON(storedMealChecklist, defaultMealChecklist));
+      setMealPicksState(parseJSON(storedMealPicks, { date: null, picks: {} }));
+      setVegOnlyState(storedVegOnly === 'true');
 
       await Notifications.requestPermissionsAsync();
       setIsReady(true);
@@ -163,7 +173,6 @@ export function AppProvider({ children }) {
     await saveIllnesses([illnessKey, ...rest]);
   };
 
-  const getDietPlan = (lang) => illnessData[primaryIllness]?.dietPlan?.[lang] || null;
   const getInfoCard = (lang) => illnessData[primaryIllness]?.infoCard?.[lang] || null;
 
   // ---- Meals (Phase 4 will rework these) ---------------------------------
@@ -185,15 +194,32 @@ export function AppProvider({ children }) {
     await AsyncStorage.setItem(STORAGE_KEYS.mealReminders, JSON.stringify(next));
   };
 
+  // Today's checkmarks only (yesterday's are ignored, so the list resets daily).
+  const today = todayKey();
+  const todaysMealChecklist = mealChecklist.date === today ? mealChecklist : { date: today };
+  const todaysMealPicks = mealPicksState.date === today ? mealPicksState.picks : {};
+
   const toggleMealTaken = async (mealKey) => {
-    const nextChecklist = { ...mealChecklist, [mealKey]: !mealChecklist[mealKey] };
+    const nextChecklist = { ...todaysMealChecklist, date: today, [mealKey]: !todaysMealChecklist[mealKey] };
     setMealChecklist(nextChecklist);
     await AsyncStorage.setItem(STORAGE_KEYS.mealChecklist, JSON.stringify(nextChecklist));
     const entry = { id: `meal_${Date.now()}`, mealKey, done: !!nextChecklist[mealKey], createdAt: new Date().toISOString() };
-    const nextHistory = [entry, ...mealHistory];
+    const nextHistory = [entry, ...mealHistory].slice(0, 500);
     setMealHistory(nextHistory);
     await AsyncStorage.setItem(STORAGE_KEYS.mealHistory, JSON.stringify(nextHistory));
   };
+
+  const pickMeal = async (mealKey, optionId) => {
+    const next = { date: today, picks: { ...todaysMealPicks, [mealKey]: optionId } };
+    setMealPicksState(next);
+    await AsyncStorage.setItem(STORAGE_KEYS.mealPicks, JSON.stringify(next));
+  };
+
+  const setVegOnly = async (value) => {
+    setVegOnlyState(!!value);
+    await AsyncStorage.setItem(STORAGE_KEYS.vegOnly, value ? 'true' : 'false');
+  };
+
 
   // ---- Profile setup & settings -------------------------------------------
   // First-time setup after sign-up: pushes the language and conditions chosen
@@ -243,13 +269,16 @@ export function AppProvider({ children }) {
       saveIllnesses,
       toggleIllness,
       setPrimaryIllness,
-      getDietPlan,
       getInfoCard,
       mealReminders,
       updateMealReminder,
-      mealChecklist,
+      mealChecklist: todaysMealChecklist,
       mealHistory,
       toggleMealTaken,
+      mealPicks: todaysMealPicks,
+      pickMeal,
+      vegOnly,
+      setVegOnly,
       user,
       profile,
       updateDisplayName,
@@ -261,7 +290,7 @@ export function AppProvider({ children }) {
       isReady: isReady && sessionReady
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [language, selectedIllnesses, primaryIllness, mealReminders, mealChecklist, mealHistory, profile, authUser, engine, profileComplete, accessibility, textScale, isReady, sessionReady]
+    [language, selectedIllnesses, primaryIllness, mealReminders, mealChecklist, mealPicksState, vegOnly, today, mealHistory, profile, authUser, engine, profileComplete, accessibility, textScale, isReady, sessionReady]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
