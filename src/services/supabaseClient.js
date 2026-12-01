@@ -16,6 +16,9 @@ export const supabase = createClient(supabaseUrl || 'http://localhost', supabase
     storage: AsyncStorage,
     autoRefreshToken: true,
     persistSession: true,
-    detectSessionInUrl: false
+    detectSessionInUrl: false,
+    // Google sign-in opens a browser and returns a one-time code to the app
+    // (equihealth://auth-callback?code=...), exchanged for a session.
+    flowType: 'pkce'
   }
 });

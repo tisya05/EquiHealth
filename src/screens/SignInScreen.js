@@ -24,7 +24,7 @@ function authMessage(language, error) {
 export default function SignInScreen({ navigation }) {
   const type = useType();
   const { language } = useApp();
-  const { signInWithEmail, signUpWithEmail, resendConfirmation } = useSession();
+  const { signInWithEmail, signUpWithEmail, signInWithGoogle, googleEnabled, resendConfirmation } = useSession();
   const [mode, setMode] = useState('signIn'); // 'signIn' | 'signUp' | 'checkEmail'
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -82,6 +82,28 @@ export default function SignInScreen({ navigation }) {
       title={signingUp ? t(language, 'signUpTitle') : t(language, 'signInTitle')}
       subtitle={t(language, 'signInSubtitle')}
     >
+      {googleEnabled ? (
+        <>
+          <Button
+            variant="secondary"
+            icon="logo-google"
+            label={t(language, 'continueWithGoogle')}
+            onPress={async () => {
+              setError('');
+              setBusy(true);
+              const res = await signInWithGoogle();
+              setBusy(false);
+              if (res.error) setError(authMessage(language, res.error));
+            }}
+          />
+          <View style={styles.orRow}>
+            <View style={styles.orLine} />
+            <Text style={type.label}>{t(language, 'orUseEmail')}</Text>
+            <View style={styles.orLine} />
+          </View>
+        </>
+      ) : null}
+
       {signingUp ? (
         <>
           <FieldLabel>{t(language, 'yourName')}</FieldLabel>
@@ -149,6 +171,8 @@ export default function SignInScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+  orRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  orLine: { flex: 1, height: 1, backgroundColor: colors.border },
   error: {
     flexDirection: 'row',
     alignItems: 'flex-start',

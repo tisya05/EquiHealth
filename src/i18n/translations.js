@@ -165,7 +165,9 @@ export const translations = {
     dismiss: 'OK',
     unsyncedTitle: 'Changes not saved online yet',
     unsyncedBody: '{n} change(s) have not reached the internet yet. If you sign out now they will be lost.',
-    signOutAnyway: 'Sign out anyway'
+    signOutAnyway: 'Sign out anyway',
+    continueWithGoogle: 'Continue with Google',
+    orUseEmail: 'or use email'
   },
   hi: {
     appName: 'इक्वीहेल्थ',
@@ -333,7 +335,9 @@ export const translations = {
     dismiss: 'ठीक है',
     unsyncedTitle: 'बदलाव अभी ऑनलाइन सेव नहीं हुए',
     unsyncedBody: '{n} बदलाव अभी इंटरनेट तक नहीं पहुंचे। अभी साइन आउट करने पर ये खो जाएंगे।',
-    signOutAnyway: 'फिर भी साइन आउट करें'
+    signOutAnyway: 'फिर भी साइन आउट करें',
+    continueWithGoogle: 'Google से जारी रखें',
+    orUseEmail: 'या ईमेल से'
   }
 };
 

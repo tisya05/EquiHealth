@@ -3,6 +3,8 @@ import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import * as Crypto from 'expo-crypto';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '../services/supabaseClient';
 import { createSyncEngine } from '../sync/engine';
 import { makeNewId } from '../sync/ids';
@@ -10,6 +12,21 @@ import { makeNewId } from '../sync/ids';
 const SessionContext = createContext(null);
 const newId = makeNewId(() => Crypto.randomUUID());
 const SYNC_EVERY_MS = 60000;
+
+// Lets the Google sign-in browser hand control back to the app cleanly.
+WebBrowser.maybeCompleteAuthSession();
+
+// Which sign-in providers the Supabase project has switched on.
+async function fetchEnabledProviders() {
+  try {
+    const url = `${process.env.EXPO_PUBLIC_SUPABASE_URL}/auth/v1/settings`;
+    const res = await fetch(url, { headers: { apikey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY } });
+    const json = await res.json();
+    return { google: !!json?.external?.google };
+  } catch {
+    return { google: false };
+  }
+}
 
 // Owns the Supabase session and, while signed in, the offline sync engine.
 // Syncs on sign-in, when the app comes to the foreground, when the network
@@ -19,8 +36,13 @@ export function SessionProvider({ children }) {
   const [engine, setEngine] = useState(null);
   const [version, setVersion] = useState(0);
   const [online, setOnline] = useState(true);
+  const [providers, setProviders] = useState({ google: false });
   const engineRef = useRef(null);
   const userId = session?.user?.id || null;
+
+  useEffect(() => {
+    fetchEnabledProviders().then(setProviders);
+  }, []);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session || null));
@@ -97,6 +119,26 @@ export function SessionProvider({ children }) {
     return { error, needsConfirmation: !error && !data.session };
   }, []);
 
+  // Browser-based Google sign-in through Supabase. Needs only the Google
+  // provider switched on in the Supabase dashboard (no keys in the app).
+  const signInWithGoogle = useCallback(async () => {
+    const redirectTo = Linking.createURL('auth-callback');
+    const { data, error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo, skipBrowserRedirect: true }
+    });
+    if (error) return { error };
+    const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
+    if (result.type !== 'success') return { cancelled: true };
+    const url = new URL(result.url);
+    const errDesc = url.searchParams.get('error_description');
+    if (errDesc) return { error: { message: errDesc } };
+    const code = url.searchParams.get('code');
+    if (!code) return { error: { message: 'No sign-in code returned' } };
+    const { error: exErr } = await supabase.auth.exchangeCodeForSession(code);
+    return { error: exErr };
+  }, []);
+
   const resendConfirmation = useCallback(async (email) => {
     const { error } = await supabase.auth.resend({ type: 'signup', email: email.trim() });
     return { error };
@@ -135,12 +177,14 @@ export function SessionProvider({ children }) {
       syncStatus: engine ? engine.status() : null,
       signInWithEmail,
       signUpWithEmail,
+      signInWithGoogle,
+      googleEnabled: providers.google,
       resendConfirmation,
       signOut,
       deleteAccount
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [session, engine, version, online]
+    [session, engine, version, online, providers]
   );
 
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;

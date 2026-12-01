@@ -20,7 +20,8 @@
     "plugins": [
       "expo-dev-client",
       "expo-notifications",
-      "expo-font"
+      "expo-font",
+      "expo-web-browser"
     ]
   }
 }
