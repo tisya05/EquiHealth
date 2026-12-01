@@ -6,23 +6,20 @@ import { t } from '../i18n/translations';
 import { colors, fonts, spacing } from '../theme';
 import { Button, Card, Chip, Input, Screen, useFontSize, useType } from '../components/ui';
 
-const tabs = ['bloodPressure', 'bloodGlucose', 'cholesterol', 'medication', 'meals'];
+const tabs = ['bloodPressure', 'bloodGlucose', 'cholesterol', 'meals'];
 
 export default function AllLogsScreen({ navigation }) {
   const type = useType();
   const fs = useFontSize();
-  const { language, textScale, metricLogs, medicationHistory, mealHistory, selectedMedications, medicationCatalog, addMetricLog, addMedicationLog } = useApp();
+  const { language, metricLogs, mealHistory, addMetricLog } = useApp();
   const [activeTab, setActiveTab] = useState('bloodPressure');
   const [expanded, setExpanded] = useState(false);
   const [logNote, setLogNote] = useState('');
-  const [medTaken, setMedTaken] = useState(true);
   const [sysValue, setSysValue] = useState(120);
   const [diaValue, setDiaValue] = useState(80);
   const [sugarValue, setSugarValue] = useState(120);
   const [cholValue, setCholValue] = useState(100);
 
-  const medOptions = selectedMedications.length ? selectedMedications : medicationCatalog;
-  const [selectedLogMed, setSelectedLogMed] = useState(medOptions[0] || '');
 
   useLayoutEffect(() => {
     navigation.setOptions({ title: t(language, 'allLogsTitle') });
@@ -32,20 +29,10 @@ export default function AllLogsScreen({ navigation }) {
     bloodPressure: t(language, 'logsBloodPressure'),
     bloodGlucose: t(language, 'logsBloodGlucose'),
     cholesterol: t(language, 'logsCholesterol'),
-    medication: t(language, 'logsMedication'),
     meals: t(language, 'logsMeals')
   };
 
   const activeLogs = useMemo(() => {
-    if (activeTab === 'medication') {
-      return medicationHistory.map((entry) => ({
-        id: entry.id,
-        value: `${entry.medName} - ${entry.taken ? t(language, 'taken') : t(language, 'missed')}`,
-        note: new Date(entry.createdAt).toLocaleString(),
-        createdAt: entry.createdAt
-      }));
-    }
-
     if (activeTab === 'meals') {
       return mealHistory.map((entry) => ({
         id: entry.id,
@@ -56,29 +43,16 @@ export default function AllLogsScreen({ navigation }) {
     }
 
     return metricLogs[activeTab] || [];
-  }, [activeTab, metricLogs, medicationHistory, mealHistory, language]);
+  }, [activeTab, metricLogs, mealHistory, language]);
 
   const resetForm = () => {
     setLogNote('');
-    setMedTaken(true);
   };
-
-  React.useEffect(() => {
-    if (!medOptions.length) {
-      setSelectedLogMed('');
-      return;
-    }
-    if (!medOptions.includes(selectedLogMed)) {
-      setSelectedLogMed(medOptions[0]);
-    }
-  }, [medOptions, selectedLogMed]);
 
   const handleAddLog = async () => {
     let ok = false;
 
-    if (activeTab === 'medication') {
-      ok = await addMedicationLog({ medName: selectedLogMed, taken: medTaken });
-    } else if (activeTab === 'bloodPressure') {
+    if (activeTab === 'bloodPressure') {
       ok = await addMetricLog({ metricKey: activeTab, value: `${Math.round(sysValue)}/${Math.round(diaValue)}`, note: logNote });
     } else if (activeTab === 'bloodGlucose') {
       ok = await addMetricLog({ metricKey: activeTab, value: `${Math.round(sugarValue)} mg/dL`, note: logNote });
@@ -104,7 +78,7 @@ export default function AllLogsScreen({ navigation }) {
   };
 
   return (
-    <Screen title={t(language, 'allLogsTitle')} textScale={textScale}>
+    <Screen safeTop title={t(language, 'allLogsTitle')}>
       <View style={styles.tabsRow}>
         {tabs.map((tab) => (
           <Chip
@@ -147,28 +121,9 @@ export default function AllLogsScreen({ navigation }) {
               <Text style={[type.label, styles.sliderLabel]}>{t(language, 'cholesterolLdl')}: <Text style={[styles.sliderValue, { fontSize: fs(18) }]}>{Math.round(cholValue)}</Text></Text>
               <Slider minimumValue={70} maximumValue={240} step={1} value={cholValue} onValueChange={setCholValue} {...sliderColors} />
             </View>
-          ) : (
-            <View style={styles.pillsRow}>
-              {medOptions.map((med) => (
-                <Chip key={med} label={med} selected={selectedLogMed === med} onPress={() => setSelectedLogMed(med)} />
-              ))}
-            </View>
-          )}
-
-          {activeTab === 'medication' && !medOptions.length ? (
-            <Text style={type.muted}>{t(language, 'noMeds')}</Text>
           ) : null}
 
-          {activeTab !== 'medication' ? (
-            <Input value={logNote} onChangeText={setLogNote} placeholder={t(language, 'notesOptional')} style={styles.noteInput} />
-          ) : null}
-
-          {activeTab === 'medication' ? (
-            <View style={styles.pillsRow}>
-              <Chip tone="green" label={t(language, 'taken')} selected={medTaken} onPress={() => setMedTaken(true)} />
-              <Chip label={t(language, 'missed')} selected={!medTaken} onPress={() => setMedTaken(false)} />
-            </View>
-          ) : null}
+          <Input value={logNote} onChangeText={setLogNote} placeholder={t(language, 'notesOptional')} style={styles.noteInput} />
 
           <Button label={t(language, 'saveLog')} variant="green" icon="checkmark" onPress={handleAddLog} style={styles.saveButton} />
         </Card>

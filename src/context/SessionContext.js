@@ -8,6 +8,7 @@ import * as WebBrowser from 'expo-web-browser';
 import { supabase } from '../services/supabaseClient';
 import { createSyncEngine } from '../sync/engine';
 import { makeNewId } from '../sync/ids';
+import { cancelDoseNotifications } from '../features/meds/reminders';
 
 const SessionContext = createContext(null);
 const newId = makeNewId(() => Crypto.randomUUID());
@@ -154,6 +155,7 @@ export function SessionProvider({ children }) {
       if (pending && !force) return { pending };
       await e.clear();
     }
+    await cancelDoseNotifications().catch(() => {});
     await supabase.auth.signOut({ scope: 'local' });
     return { pending: 0 };
   }, []);
@@ -162,6 +164,7 @@ export function SessionProvider({ children }) {
     const { error } = await supabase.rpc('delete_my_account');
     if (error) return { error };
     await engineRef.current?.clear();
+    await cancelDoseNotifications().catch(() => {});
     await supabase.auth.signOut({ scope: 'local' });
     return {};
   }, []);

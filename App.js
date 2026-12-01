@@ -17,8 +17,10 @@ import { SessionProvider, useSession } from './src/context/SessionContext';
 import LanguageScreen from './src/screens/LanguageScreen';
 import SignInScreen from './src/screens/SignInScreen';
 import ProfileSetupScreen from './src/screens/ProfileSetupScreen';
-import HomeScreen from './src/screens/HomeScreen';
-import ConditionsScreen from './src/screens/ConditionsScreen';
+import TodayScreen from './src/screens/TodayScreen';
+import MedicinesScreen from './src/screens/MedicinesScreen';
+import MedicineFormScreen from './src/screens/MedicineFormScreen';
+import ReminderManager from './src/features/meds/ReminderManager';
 import MedicalAlertsScreen from './src/screens/MedicalAlertsScreen';
 import DietPlansScreen from './src/screens/DietPlansScreen';
 import DiseaseInfoScreen from './src/screens/DiseaseInfoScreen';
@@ -58,37 +60,38 @@ function MainTabs() {
       }}
     >
       <Tab.Screen
-        name="HomeTab"
-        component={HomeScreen}
+        name="Today"
+        component={TodayScreen}
         options={{
-          title: t(language, 'tabHome'),
+          title: t(language, 'tabToday'),
           tabBarIcon: ({ color, size }) => <Ionicons name="home" color={color} size={size} />
         }}
       />
       <Tab.Screen
-        name="Conditions"
-        component={ConditionsScreen}
+        name="Medicines"
+        component={MedicinesScreen}
         options={{
-          title: t(language, 'tabConditions'),
-          tabBarIcon: ({ color, size }) => <Ionicons name="pulse" color={color} size={size} />
+          title: t(language, 'tabMedicines'),
+          tabBarIcon: ({ color, size }) => <Ionicons name="medkit" color={color} size={size} />
         }}
       />
       <Tab.Screen
         name="DietPlans"
         component={DietPlansScreen}
         options={{
-          title: t(language, 'tabDiet'),
+          title: t(language, 'tabMeals'),
           tabBarIcon: ({ color, size }) => <Ionicons name="nutrition" color={color} size={size} />
         }}
       />
       <Tab.Screen
-        name="MedicalAlerts"
-        component={MedicalAlertsScreen}
+        name="Health"
+        component={AllLogsScreen}
         options={{
-          title: t(language, 'tabAlerts'),
-          tabBarIcon: ({ color, size }) => <Ionicons name="notifications" color={color} size={size} />
+          title: t(language, 'tabHealth'),
+          tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart" color={color} size={size} />
         }}
       />
+      {/* Phase 3 replaces this tab with Family; Settings then opens from the gear on Today. */}
       <Tab.Screen
         name="Settings"
         component={SettingsScreen}
@@ -129,6 +132,8 @@ function RootStack() {
   if (!isReady) return null;
 
   return (
+    <>
+    {session && profileComplete ? <ReminderManager /> : null}
     <Stack.Navigator
       screenOptions={{
         headerStyle: { backgroundColor: colors.background },
@@ -151,11 +156,13 @@ function RootStack() {
         <>
           <Stack.Screen name="MainTabs" component={MainTabs} options={{ headerShown: false }} />
           <Stack.Screen name="DiseaseInfo" component={DiseaseInfoScreen} />
-          <Stack.Screen name="AllLogs" component={AllLogsScreen} />
           <Stack.Screen name="Ask" component={AskScreen} />
+          <Stack.Screen name="MedicineForm" component={MedicineFormScreen} />
+          <Stack.Screen name="MealReminders" component={MedicalAlertsScreen} />
         </>
       )}
     </Stack.Navigator>
+    </>
   );
 }
 

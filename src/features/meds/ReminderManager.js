@@ -1,0 +1,60 @@
+import { useEffect, useRef } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as Notifications from 'expo-notifications';
+import { useApp } from '../../context/AppContext';
+import { useSession, useTable } from '../../context/SessionContext';
+import { migrateLegacyMeds } from './migrateLegacy';
+import { handleDoseResponse, setupReminderChannel, syncDoseNotifications } from './reminders';
+
+// Invisible component (mounted once, while signed in) that:
+// - moves medicines from the old phone-only version into the account (once),
+// - keeps scheduled phone reminders matching the medicine list,
+// - records "Mark as taken" / handles "Remind in 15 min" from notifications,
+//   including the one that launched the app.
+export default function ReminderManager() {
+  const { engine, authUser } = useSession();
+  const { language } = useApp();
+  const medications = useTable('medications');
+  const schedules = useTable('med_schedules');
+  const handled = useRef(new Set());
+  const migrated = useRef(false);
+
+  useEffect(() => {
+    setupReminderChannel(language).catch(() => {});
+  }, [language]);
+
+  useEffect(() => {
+    if (!engine || !authUser || migrated.current) return;
+    migrated.current = true;
+    migrateLegacyMeds(engine, authUser.id).catch(() => {
+      migrated.current = false;
+    });
+  }, [engine, authUser]);
+
+  useEffect(() => {
+    if (!engine) return;
+    syncDoseNotifications({ medications, schedules, language }).catch(() => {});
+  }, [engine, medications, schedules, language]);
+
+  useEffect(() => {
+    if (!engine) return undefined;
+    // Each tap/button press is handled exactly once, even across app restarts:
+    // the OS keeps returning the last response at every launch, and re-applying
+    // an old "Mark as taken" would undo a later Undo.
+    const LAST_KEY = 'eh:lastHandledNotificationResponse';
+    const handle = async (response) => {
+      if (!response) return;
+      const key = `${response.notification.request.identifier}|${response.notification.date}|${response.actionIdentifier}`;
+      if (handled.current.has(key) || (await AsyncStorage.getItem(LAST_KEY)) === key) return;
+      handled.current.add(key);
+      await AsyncStorage.setItem(LAST_KEY, key);
+      Notifications.clearLastNotificationResponse?.();
+      await handleDoseResponse(response, { engine, language });
+    };
+    Notifications.getLastNotificationResponseAsync().then((r) => handle(r).catch(() => {})).catch(() => {});
+    const sub = Notifications.addNotificationResponseReceivedListener((r) => handle(r).catch(() => {}));
+    return () => sub.remove();
+  }, [engine, language]);
+
+  return null;
+}

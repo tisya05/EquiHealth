@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
 import { t } from '../i18n/translations';
 import { colors, fonts, radius, scale, spacing } from '../theme';
-import { Card, Screen, useFontSize, useType } from '../components/ui';
+import { Card, NavCard, Screen, useFontSize, useType } from '../components/ui';
 
 const mealIcons = {
   breakfast: 'sunny-outline',
@@ -62,6 +62,14 @@ export default function DietPlansScreen({ navigation }) {
           </Card>
         );
       })}
+
+      <NavCard
+        icon="alarm-outline"
+        tint={colors.greenText}
+        bg={colors.greenSoft}
+        title={t(language, 'mealReminderSettings')}
+        onPress={() => navigation.navigate('MealReminders')}
+      />
     </Screen>
   );
 }
