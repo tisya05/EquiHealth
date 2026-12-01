@@ -7,9 +7,10 @@ import { useSession } from '../context/SessionContext';
 import { DOSE_UNITS, TIME_SLOTS, normalizeTime, scheduledDate } from '../features/meds/doses';
 import { suggestMedicineNames } from '../features/meds/catalog';
 import { useMedicines } from '../features/meds/useMeds';
+import { caregiverMedStore, ownMedStore } from '../features/meds/medStore';
 import { t } from '../i18n/translations';
 import { colors, fonts, radius, scale, spacing } from '../theme';
-import { Button, Chip, FieldLabel, Input, Screen, useFontSize, useType } from '../components/ui';
+import { Button, Card, Chip, FieldLabel, Input, Screen, useFontSize, useType } from '../components/ui';
 import { formatTime } from './TodayScreen';
 
 const slotLabel = { morning: 'slotMorning', afternoon: 'slotAfternoon', evening: 'slotEvening', bedtime: 'slotBedtime' };
@@ -20,8 +21,16 @@ export default function MedicineFormScreen({ navigation, route }) {
   const { language } = useApp();
   const { engine } = useSession();
   const medicines = useMedicines();
+  // Caregiver mode: editing a family member's medicines (passed in by the
+  // caregiver screen); otherwise your own, from the sync engine.
+  const patientId = route.params?.patientId || null;
+  const patientName = route.params?.patientName || '';
   const editingId = route.params?.medicationId || null;
-  const existing = useMemo(() => medicines.find((m) => m.id === editingId) || null, [medicines, editingId]);
+  const existing = useMemo(
+    () => (patientId ? route.params?.medication || null : medicines.find((m) => m.id === editingId) || null),
+    [patientId, route.params?.medication, medicines, editingId]
+  );
+  const store = useMemo(() => (patientId ? caregiverMedStore(patientId) : engine ? ownMedStore(engine) : null), [patientId, engine]);
 
   const [name, setName] = useState(existing?.name || '');
   const [nameFocused, setNameFocused] = useState(false);
@@ -32,6 +41,11 @@ export default function MedicineFormScreen({ navigation, route }) {
   const [times, setTimes] = useState(() =>
     existing ? Array.from(new Set(existing.schedules.map((s) => normalizeTime(s.time_of_day)))) : ['08:00']
   );
+  const [days, setDays] = useState(() => {
+    const d = existing?.schedules?.[0]?.days_of_week;
+    return d?.length ? d.map(Number) : [1, 2, 3, 4, 5, 6, 7];
+  });
+  const everyDay = days.length === 7;
   const [picking, setPicking] = useState(false);
   const [pickerValue, setPickerValue] = useState(() => scheduledDate(new Date(), '09:00'));
   const [error, setError] = useState('');
@@ -39,6 +53,15 @@ export default function MedicineFormScreen({ navigation, route }) {
   useLayoutEffect(() => {
     navigation.setOptions({ title: t(language, editingId ? 'editMedicine' : 'addMedicine') });
   }, [navigation, language, editingId]);
+
+  // Mon..Sun short names in the app language (30 Nov 2026 is a Monday).
+  const locale = language === 'hi' ? 'hi-IN' : 'en-US';
+  const dayNames = [1, 2, 3, 4, 5, 6, 7].map((iso) => ({
+    iso,
+    label: new Date(2026, 10, 29 + iso).toLocaleDateString(locale, { weekday: 'short' }),
+    long: new Date(2026, 10, 29 + iso).toLocaleDateString(locale, { weekday: 'long' })
+  }));
+  const toggleDay = (iso) => setDays((cur) => (cur.includes(iso) ? cur.filter((d) => d !== iso) : [...cur, iso].sort()));
 
   const suggestions = nameFocused ? suggestMedicineNames(name).filter((n) => n.toLowerCase() !== name.trim().toLowerCase()) : [];
   const presetTimes = TIME_SLOTS.map((s) => s.time);
@@ -57,25 +80,35 @@ export default function MedicineFormScreen({ navigation, route }) {
     const amt = amount.trim() ? Number(amount.replace(',', '.')) : null;
     if (amount.trim() && !(amt > 0)) return setError(t(language, 'doseInvalid'));
     if (!times.length) return setError(t(language, 'pickAtLeastOneTime'));
-    if (!engine) return undefined;
+    if (!days.length) return setError(t(language, 'pickDays'));
+    if (!store) return undefined;
 
-    const med = await engine.save('medications', {
-      ...(existing ? { id: existing.id } : {}),
-      name: name.trim(),
-      dose_amount: amt,
-      dose_unit: amt ? unit : null,
-      instructions: instructions.trim() || null,
-      reminders_enabled: reminders
-    });
-    const current = existing?.schedules || [];
-    for (const s of current) {
-      if (!times.includes(normalizeTime(s.time_of_day))) await engine.remove('med_schedules', s.id);
+    try {
+      const med = await store.saveMedication({
+        ...(existing ? { id: existing.id } : {}),
+        name: name.trim(),
+        dose_amount: amt,
+        dose_unit: amt ? unit : null,
+        instructions: instructions.trim() || null,
+        reminders_enabled: reminders
+      });
+      const current = existing?.schedules || [];
+      const sameDays = (a) => JSON.stringify((a || []).map(Number).sort()) === JSON.stringify([...days].sort());
+      for (const s of current) {
+        const time = normalizeTime(s.time_of_day);
+        if (!times.includes(time)) await store.removeSchedule(s.id);
+        else if (!sameDays(s.days_of_week)) {
+          await store.saveSchedule({ id: s.id, medication_id: med.id, time_of_day: time, days_of_week: days });
+        }
+      }
+      const have = new Set(current.map((s) => normalizeTime(s.time_of_day)));
+      for (const time of times) {
+        if (!have.has(time)) await store.saveSchedule({ medication_id: med.id, time_of_day: time, days_of_week: days });
+      }
+      navigation.goBack();
+    } catch {
+      setError(t(language, 'loadError'));
     }
-    const have = new Set(current.map((s) => normalizeTime(s.time_of_day)));
-    for (const time of times) {
-      if (!have.has(time)) await engine.save('med_schedules', { medication_id: med.id, time_of_day: time });
-    }
-    navigation.goBack();
     return undefined;
   };
 
@@ -86,9 +119,13 @@ export default function MedicineFormScreen({ navigation, route }) {
         text: t(language, 'deleteConfirm'),
         style: 'destructive',
         onPress: async () => {
-          for (const s of existing.schedules) await engine.remove('med_schedules', s.id);
-          await engine.remove('medications', existing.id);
-          navigation.goBack();
+          try {
+            for (const s of existing.schedules) await store.removeSchedule(s.id);
+            await store.removeMedication(existing.id);
+            navigation.goBack();
+          } catch {
+            setError(t(language, 'loadError'));
+          }
         }
       }
     ]);
@@ -96,6 +133,11 @@ export default function MedicineFormScreen({ navigation, route }) {
 
   return (
     <Screen>
+      {patientId ? (
+        <Card tone="blue">
+          <Text style={type.bodyStrong}>{t(language, 'editingFor', { name: patientName })}</Text>
+        </Card>
+      ) : null}
       <FieldLabel>{t(language, 'medicineName')}</FieldLabel>
       <Input
         value={name}
@@ -139,8 +181,35 @@ export default function MedicineFormScreen({ navigation, route }) {
         ))}
       </View>
 
+      <Text style={[type.label, { marginTop: spacing.sm }]}>{t(language, 'howOften')}</Text>
+      <View style={styles.chips}>
+        <Chip label={t(language, 'everyDay')} selected={everyDay} onPress={() => setDays([1, 2, 3, 4, 5, 6, 7])} />
+        <Chip label={t(language, 'specificDays')} selected={!everyDay} onPress={() => everyDay && setDays([1, 3, 5])} />
+      </View>
+      {!everyDay ? (
+        <View style={styles.dayRow}>
+          {dayNames.map((d) => {
+            const on = days.includes(d.iso);
+            return (
+              <Pressable
+                key={d.iso}
+                onPress={() => toggleDay(d.iso)}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={d.long}
+                style={({ pressed }) => [styles.day, on && styles.dayOn, pressed && { opacity: 0.7 }]}
+              >
+                <Text style={{ fontFamily: fonts.semibold, fontSize: fs(15), color: on ? colors.onAccent : colors.text }} numberOfLines={1}>
+                  {d.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
+
       <View style={styles.timesHead}>
-        <Text style={[type.label, { flex: 1 }]}>{t(language, 'whenTake')}</Text>
+        <Text style={[type.label, { flex: 1 }]}>{t(language, 'whatTime')}</Text>
         <Text style={[type.label, { color: colors.blueText, fontFamily: fonts.semibold }]}>{t(language, 'timesPerDay', { n: times.length })}</Text>
       </View>
       <View style={styles.slotGrid}>
@@ -244,6 +313,9 @@ const styles = StyleSheet.create({
   divider: { borderTopWidth: 1, borderTopColor: colors.border },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   timesHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm, marginTop: spacing.sm },
+  dayRow: { flexDirection: 'row', gap: scale(4) },
+  day: { flex: 1, minHeight: scale(52), borderRadius: radius.sm, borderWidth: 1.5, borderColor: colors.borderStrong, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 2 },
+  dayOn: { backgroundColor: colors.blue, borderColor: colors.blue },
   slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
   slot: {
     flexBasis: '47%',

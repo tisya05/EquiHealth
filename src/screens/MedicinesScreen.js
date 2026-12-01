@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
-import { formatDose, scheduledDate } from '../features/meds/doses';
+import { formatDays, formatDose, scheduledDate } from '../features/meds/doses';
 import { useMedicines } from '../features/meds/useMeds';
 import { t } from '../i18n/translations';
 import { colors, scale, spacing } from '../theme';
@@ -20,7 +20,8 @@ export default function MedicinesScreen({ navigation }) {
 
       {medicines.length ? (
         medicines.map((m) => {
-          const times = m.schedules.map((s) => formatTime(scheduledDate(new Date(), s.time_of_day), language)).join(' · ');
+          const days = formatDays(m.schedules[0]?.days_of_week, language === 'hi' ? 'hi-IN' : 'en-US');
+          const times = [days, ...m.schedules.map((s) => formatTime(scheduledDate(new Date(), s.time_of_day), language))].filter(Boolean).join(' · ');
           return (
             <Card
               key={m.id}

@@ -111,3 +111,9 @@ export function isEveryDay(days) {
   const set = new Set((days || []).map(Number));
   return !days?.length || [1, 2, 3, 4, 5, 6, 7].every((d) => set.has(d));
 }
+
+// "Mon, Wed, Fri" for a non-daily schedule, or null when every day.
+export function formatDays(days, locale = 'en-US') {
+  if (isEveryDay(days)) return null;
+  return [...days].map(Number).sort().map((iso) => new Date(2026, 10, 29 + iso).toLocaleDateString(locale, { weekday: 'short' })).join(', ');
+}

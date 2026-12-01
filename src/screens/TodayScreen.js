@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useApp } from '../context/AppContext';
@@ -6,6 +6,7 @@ import { useSession } from '../context/SessionContext';
 import { formatDose } from '../features/meds/doses';
 import { recordDose, undoDose } from '../features/meds/reminders';
 import { useTodayDoses } from '../features/meds/useMeds';
+import SkipReasonSheet from '../features/meds/SkipReasonSheet';
 import { t } from '../i18n/translations';
 import { colors, fonts, radius, scale, spacing } from '../theme';
 import { Button, Card, NavCard, Screen, SectionTitle, useFontSize, useType } from '../components/ui';
@@ -34,18 +35,20 @@ function StatusIcon({ status }) {
   return <View style={[styles.statusIcon, { borderWidth: 2.5, borderColor: ring }]} />;
 }
 
-function DoseRow({ dose, language, onToggle, first }) {
+function DoseRow({ dose, language, onToggle, onSkip, first }) {
   const type = useType();
   const fs = useFontSize();
   const time = formatTime(dose.time, language);
   const taken = dose.status === 'taken';
+  const recorded = taken || dose.status === 'skipped';
   let text;
   let color;
   if (taken) {
     text = t(language, 'statusTaken', { time: formatTime(dose.log.logged_at, language) });
     color = colors.greenText;
   } else if (dose.status === 'skipped') {
-    text = t(language, 'statusSkipped');
+    const reason = dose.log?.skip_reason && dose.log.skip_reason !== 'other' ? t(language, `reasonShort_${dose.log.skip_reason}`) : null;
+    text = reason ? t(language, 'statusSkippedReason', { reason }) : t(language, 'statusSkipped');
     color = colors.textMuted;
   } else if (dose.status === 'notMarked') {
     text = t(language, 'statusNotMarked', { time });
@@ -69,16 +72,29 @@ function DoseRow({ dose, language, onToggle, first }) {
         </Text>
         <Text style={[type.muted, { color }]}>{text}</Text>
       </View>
-      <Pressable
-        onPress={onToggle}
-        accessibilityRole="button"
-        accessibilityLabel={`${taken ? t(language, 'btnUndo') : t(language, 'btnTaken')}: ${label}, ${time}`}
-        style={({ pressed }) => [styles.doseBtn, taken ? styles.doseBtnUndo : styles.doseBtnTake, pressed && { opacity: 0.7 }]}
-      >
-        <Text style={[styles.doseBtnText, { fontSize: fs(16), color: taken ? colors.blueText : colors.onAccent }]}>
-          {taken ? t(language, 'btnUndo') : t(language, 'btnTaken')}
-        </Text>
-      </Pressable>
+      <View style={styles.btnCol}>
+        <Pressable
+          onPress={onToggle}
+          accessibilityRole="button"
+          accessibilityLabel={`${recorded ? t(language, 'btnUndo') : t(language, 'btnTaken')}: ${label}, ${time}`}
+          style={({ pressed }) => [styles.doseBtn, recorded ? styles.doseBtnUndo : styles.doseBtnTake, pressed && { opacity: 0.7 }]}
+        >
+          <Text style={[styles.doseBtnText, { fontSize: fs(16), color: recorded ? colors.blueText : colors.onAccent }]}>
+            {recorded ? t(language, 'btnUndo') : t(language, 'btnTaken')}
+          </Text>
+        </Pressable>
+        {!recorded ? (
+          <Pressable
+            onPress={onSkip}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={`${t(language, 'btnSkip')}: ${label}, ${time}`}
+            style={({ pressed }) => [styles.skipBtn, pressed && { opacity: 0.6 }]}
+          >
+            <Text style={[styles.skipText, { fontSize: fs(15) }]}>{t(language, 'btnSkip')}</Text>
+          </Pressable>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -89,6 +105,7 @@ export default function TodayScreen({ navigation }) {
   const { language, user } = useApp();
   const { engine, online, syncStatus } = useSession();
   const { groups, taken, total } = useTodayDoses();
+  const [skipping, setSkipping] = useState(null); // dose being skipped
 
   const hour = new Date().getHours();
   const greet = hour < 12 ? 'goodMorning' : hour < 17 ? 'goodAfternoon' : 'goodEvening';
@@ -103,6 +120,19 @@ export default function TodayScreen({ navigation }) {
 
   return (
     <Screen safeTop>
+      <SkipReasonSheet
+        visible={!!skipping}
+        language={language}
+        title={skipping ? `${skipping.medication.name} · ${formatTime(skipping.time, language)}` : ''}
+        onCancel={() => setSkipping(null)}
+        onPick={(reason) => {
+          const d = skipping;
+          setSkipping(null);
+          if (engine && d) {
+            recordDose(engine, { medicationId: d.medication.id, scheduleId: d.scheduleId, scheduledFor: d.scheduledFor, status: 'skipped', skipReason: reason });
+          }
+        }}
+      />
       <View style={styles.header}>
         <View style={{ flex: 1 }}>
           <Text style={type.title} accessibilityRole="header">
@@ -147,7 +177,7 @@ export default function TodayScreen({ navigation }) {
             <SectionTitle>{t(language, partLabel[g.part])}</SectionTitle>
             <Card tone="plain" style={styles.listCard}>
               {g.doses.map((d, i) => (
-                <DoseRow key={d.id} dose={d} language={language} first={i === 0} onToggle={() => toggle(d)} />
+                <DoseRow key={d.id} dose={d} language={language} first={i === 0} onToggle={() => toggle(d)} onSkip={() => setSkipping(d)} />
               ))}
             </Card>
           </View>
@@ -201,5 +231,8 @@ const styles = StyleSheet.create({
   doseBtn: { minHeight: scale(48), minWidth: scale(76), paddingHorizontal: spacing.md, borderRadius: radius.sm, borderWidth: 1.5, alignItems: 'center', justifyContent: 'center' },
   doseBtnTake: { backgroundColor: colors.green, borderColor: colors.green },
   doseBtnUndo: { backgroundColor: colors.background, borderColor: colors.borderStrong },
-  doseBtnText: { fontFamily: fonts.semibold }
+  doseBtnText: { fontFamily: fonts.semibold },
+  btnCol: { alignItems: 'center', gap: 2 },
+  skipBtn: { minHeight: scale(36), minWidth: scale(76), alignItems: 'center', justifyContent: 'center' },
+  skipText: { fontFamily: fonts.semibold, color: colors.textMuted, textDecorationLine: 'underline' }
 });

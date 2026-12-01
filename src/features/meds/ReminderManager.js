@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { useApp } from '../../context/AppContext';
@@ -19,6 +20,8 @@ export default function ReminderManager() {
   const { language } = useApp();
   const medications = useTable('medications');
   const schedules = useTable('med_schedules');
+  const logs = useTable('dose_logs');
+  const [foregroundTick, setForegroundTick] = useState(0);
   const handled = useRef(new Set());
   const migrated = useRef(false);
 
@@ -40,10 +43,21 @@ export default function ReminderManager() {
     });
   }, [engine, authUser]);
 
+  // Refill the rolling window of one-time reminders whenever the app comes
+  // back to the foreground (e.g. the next day).
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') setForegroundTick((n) => n + 1);
+    });
+    return () => sub.remove();
+  }, []);
+
+  // Marking a dose (logs change) cancels that dose's reminder; medicine or
+  // schedule changes (from this phone, another phone, or a caregiver) re-plan.
   useEffect(() => {
     if (!engine) return;
-    syncDoseNotifications({ medications, schedules, language }).catch(() => {});
-  }, [engine, medications, schedules, language]);
+    syncDoseNotifications({ medications, schedules, logs, language });
+  }, [engine, medications, schedules, logs, language, foregroundTick]);
 
   useEffect(() => {
     if (!engine) return undefined;

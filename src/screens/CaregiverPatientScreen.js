@@ -5,7 +5,7 @@ import { useSession } from '../context/SessionContext';
 import { fetchLinks, fetchPatientData, removeLink, subscribeToPatient, updateLink } from '../features/family/api';
 import { pushSupported } from '../features/family/push';
 import HealthTrends from '../features/health/HealthTrends';
-import { dosesForDay, formatDose } from '../features/meds/doses';
+import { dosesForDay, formatDays, formatDose, scheduledDate } from '../features/meds/doses';
 import { useMinuteTick } from '../features/meds/useMeds';
 import { doseLogId } from '../sync/ids';
 import { t } from '../i18n/translations';
@@ -66,6 +66,16 @@ export default function CaregiverPatientScreen({ navigation, route }) {
     [data, link, now]
   );
 
+  const medsWithSchedules = useMemo(() => {
+    if (!data) return [];
+    return data.medications
+      .map((m) => ({
+        ...m,
+        schedules: data.schedules.filter((sc) => sc.medication_id === m.id).sort((a, b) => String(a.time_of_day).localeCompare(String(b.time_of_day)))
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }, [data]);
+
   const setGrace = async (g) => {
     setLink((l) => ({ ...l, grace_minutes: g }));
     try {
@@ -111,7 +121,10 @@ export default function CaregiverPatientScreen({ navigation, route }) {
 
   const statusText = (d) => {
     if (d.status === 'taken') return t(language, 'cgStatusTaken', { time: formatTime(d.log.logged_at, language) });
-    if (d.status === 'skipped') return t(language, 'cgStatusSkipped');
+    if (d.status === 'skipped') {
+      const r = d.log?.skip_reason;
+      return r && r !== 'other' ? t(language, 'statusSkippedReason', { reason: t(language, `reasonShort_${r}`) }) : t(language, 'cgStatusSkipped');
+    }
     if (d.status === 'notMarked') return t(language, 'cgStatusNotMarked', { n: d.minutesLate });
     if (d.status === 'due') return t(language, 'cgStatusDueNow');
     return t(language, 'cgStatusUpcoming', { time: formatTime(d.time, language) });
@@ -188,6 +201,33 @@ export default function CaregiverPatientScreen({ navigation, route }) {
         </Card>
       ) : null}
 
+      {link?.can_manage_meds ? (
+        <>
+          <SectionTitle>{t(language, 'caregiverMedsTitle')}</SectionTitle>
+          <Text style={type.muted}>{t(language, 'caregiverCanEdit', { name })}</Text>
+          {medsWithSchedules.map((m) => (
+            <Card
+              key={m.id}
+              tone="plain"
+              style={styles.medRow}
+              onPress={() => navigation.navigate('MedicineForm', { patientId, patientName: name, medicationId: m.id, medication: m })}
+              accessibilityLabel={`${t(language, 'editMedicine')}: ${m.name}`}
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={type.bodyStrong}>
+                  {m.name}
+                  {formatDose(m) ? <Text style={[type.body, { color: colors.textMuted }]}> {formatDose(m)}</Text> : null}
+                </Text>
+                <Text style={type.muted}>
+                  {[formatDays(m.schedules[0]?.days_of_week, language === 'hi' ? 'hi-IN' : 'en-US'), ...m.schedules.map((sc) => formatTime(scheduledDate(new Date(), sc.time_of_day), language))].filter(Boolean).join(' · ')}
+                </Text>
+              </View>
+            </Card>
+          ))}
+          <Button small variant="secondary" icon="add" label={t(language, 'addMedicine')} onPress={() => navigation.navigate('MedicineForm', { patientId, patientName: name })} />
+        </>
+      ) : null}
+
       <SectionTitle>{t(language, 'readingsTitle')}</SectionTitle>
       {link?.share_readings ? (
         <HealthTrends readings={data?.readings || []} language={language} />
@@ -207,5 +247,6 @@ const styles = StyleSheet.create({
   graceRow: { flexDirection: 'row', gap: spacing.sm },
   grace: { flex: 1, minHeight: scale(48), borderRadius: radius.sm, borderWidth: 1.5, borderColor: colors.borderStrong, backgroundColor: colors.background, alignItems: 'center', justifyContent: 'center' },
   graceOn: { backgroundColor: colors.blue, borderColor: colors.blue },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md }
+  switchRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  medRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md }
 });

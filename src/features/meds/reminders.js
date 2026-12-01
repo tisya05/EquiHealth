@@ -1,22 +1,27 @@
 // Phone reminders for medicine doses (local notifications, work offline).
 //
-// - One repeating notification per schedule (daily, or weekly per chosen day).
-//   Identifiers start with "dose:" so meal reminders are never touched.
-// - Each has two buttons: "Mark as taken" (opens the app and records it) and
-//   "Remind in 15 min".
-// - Re-synced whenever medicines/schedules change (on any device, via sync).
+// One one-time notification per upcoming dose (not a repeating alarm), for a
+// rolling window of days. That way:
+// - marking a dose taken/skipped early cancels just that dose's reminder,
+// - weekday schedules (Mon/Wed/Fri...) only get reminders on those days,
+// - each notification carries its exact planned time, so "Mark as taken" and
+//   "Remind in 15 min" always record the right dose.
+// The window is refilled whenever the app opens or data syncs; a last
+// "open the app" notice covers someone who hasn't opened it for a long time.
+// iOS allows 64 pending notifications, so the window shrinks for people with
+// many doses a day.
 import { Platform } from 'react-native';
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { t } from '../../i18n/translations';
 import { doseLogId } from '../../sync/ids';
-import { formatDose, isEveryDay, normalizeTime, parseTime, scheduledDate } from './doses';
+import { doseContent, plannedNotifications as plan } from './reminderPlan';
 
 const CATEGORY = 'dose';
 const CHANNEL = 'medicine-reminders';
-const SIG_KEY = 'eh:doseNotificationSignature';
 export const ACTION_TAKEN = 'TAKEN';
 export const ACTION_SNOOZE = 'SNOOZE';
+const MAX_PENDING = Platform.OS === 'ios' ? 60 : 200;
+const channel = () => (Platform.OS === 'android' ? { channelId: CHANNEL } : {});
 
 export async function setupReminderChannel(language) {
   if (Platform.OS === 'android') {
@@ -33,17 +38,6 @@ export async function setupReminderChannel(language) {
   ]);
 }
 
-const doseContent = (med, schedule, language) => ({
-  title: t(language, 'doseReminderTitle', { name: [med.name, formatDose(med)].filter(Boolean).join(' ') }),
-  body: med.instructions || t(language, 'doseReminderBody'),
-  categoryIdentifier: CATEGORY,
-  sound: 'default',
-  data: { kind: 'dose', medicationId: med.id, scheduleId: schedule.id, time: normalizeTime(schedule.time_of_day) }
-});
-
-// ISO weekday (1 = Mon .. 7 = Sun) -> expo weekly trigger weekday (1 = Sun .. 7 = Sat)
-const expoWeekday = (iso) => (iso % 7) + 1;
-
 export async function cancelDoseNotifications() {
   const all = await Notifications.getAllScheduledNotificationsAsync();
   await Promise.all(
@@ -51,53 +45,44 @@ export async function cancelDoseNotifications() {
       .filter((n) => n.identifier.startsWith('dose:') || n.identifier.startsWith('snooze:'))
       .map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier))
   );
-  await AsyncStorage.removeItem(SIG_KEY);
 }
 
-// Make the phone's scheduled notifications match the current medicines.
-export async function syncDoseNotifications({ medications, schedules, language }) {
-  const meds = new Map(medications.filter((m) => !m.deleted_at && m.reminders_enabled !== false).map((m) => [m.id, m]));
-  const wanted = schedules
-    .filter((s) => !s.deleted_at && meds.has(s.medication_id))
-    .map((s) => ({ s, med: meds.get(s.medication_id) }));
+let syncing = Promise.resolve();
+// Make the phone's scheduled notifications match the plan (only changes what differs).
+export function syncDoseNotifications(args) {
+  syncing = syncing.then(() => doSync(args)).catch(() => {});
+  return syncing;
+}
 
-  // Skip the work if nothing that affects notifications changed.
-  const signature = JSON.stringify([
-    language,
-    wanted.map(({ s, med }) => [s.id, normalizeTime(s.time_of_day), s.days_of_week, med.name, med.dose_amount, med.dose_unit, med.instructions])
-  ]);
-  if ((await AsyncStorage.getItem(SIG_KEY)) === signature) return;
-
-  const all = await Notifications.getAllScheduledNotificationsAsync();
-  await Promise.all(
-    all.filter((n) => n.identifier.startsWith('dose:')).map((n) => Notifications.cancelScheduledNotificationAsync(n.identifier))
-  );
-
-  for (const { s, med } of wanted) {
-    const { h, m } = parseTime(s.time_of_day);
-    const content = doseContent(med, s, language);
-    const channel = Platform.OS === 'android' ? { channelId: CHANNEL } : {};
-    if (isEveryDay(s.days_of_week)) {
-      await Notifications.scheduleNotificationAsync({
-        identifier: `dose:${s.id}`,
-        content,
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: h, minute: m, ...channel }
-      });
-    } else {
-      for (const iso of s.days_of_week) {
-        await Notifications.scheduleNotificationAsync({
-          identifier: `dose:${s.id}:${iso}`,
-          content,
-          trigger: { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday: expoWeekday(Number(iso)), hour: h, minute: m, ...channel }
-        });
-      }
+async function doSync({ medications, schedules, logs, language }) {
+  const want = plan({ medications, schedules, logs, language, maxPending: MAX_PENDING });
+  const wantIds = new Set(want.map((w) => w.identifier));
+  const logged = new Set(logs.filter((l) => !l.deleted_at).map((l) => l.id));
+  const existing = await Notifications.getAllScheduledNotificationsAsync();
+  const have = new Set();
+  for (const n of existing) {
+    const id = n.identifier;
+    if (id.startsWith('dose:')) {
+      if (wantIds.has(id)) have.add(id);
+      else await Notifications.cancelScheduledNotificationAsync(id);
+    } else if (id.startsWith('snooze:')) {
+      // snooze:<doseLogId>:<ts> - drop it once that dose is recorded
+      const doseId = id.split(':')[1];
+      if (logged.has(doseId)) await Notifications.cancelScheduledNotificationAsync(id);
     }
   }
-  await AsyncStorage.setItem(SIG_KEY, signature);
+  for (const w of want) {
+    if (have.has(w.identifier)) continue;
+    await Notifications.scheduleNotificationAsync({
+      identifier: w.identifier,
+      content: w.content,
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: w.date, ...channel() }
+    });
+  }
 }
 
 // Records a dose as taken / skipped (also used by the Today screen).
-export function recordDose(engine, { medicationId, scheduleId, scheduledFor, status }) {
+export function recordDose(engine, { medicationId, scheduleId, scheduledFor, status, skipReason = null }) {
   const iso = new Date(scheduledFor).toISOString();
   return engine.save('dose_logs', {
     id: doseLogId(medicationId, iso),
@@ -105,6 +90,7 @@ export function recordDose(engine, { medicationId, scheduleId, scheduledFor, sta
     schedule_id: scheduleId || null,
     scheduled_for: iso,
     status,
+    skip_reason: status === 'skipped' ? skipReason : null,
     logged_at: new Date().toISOString(),
     deleted_at: null
   });
@@ -118,26 +104,17 @@ export function undoDose(engine, logId) {
 export async function handleDoseResponse(response, { engine, language }) {
   const { notification, actionIdentifier } = response;
   const data = notification.request.content.data || {};
-  if (data.kind !== 'dose' || !engine) return;
-
-  // The dose this notification was for: its time on the day it fired.
-  const firedAt = new Date(notification.date || Date.now());
-  const scheduledFor = scheduledDate(firedAt, data.time);
+  if (data.kind !== 'dose' || !engine || !data.scheduledFor) return;
 
   if (actionIdentifier === ACTION_TAKEN) {
-    await recordDose(engine, { medicationId: data.medicationId, scheduleId: data.scheduleId, scheduledFor, status: 'taken' });
+    await recordDose(engine, { medicationId: data.medicationId, scheduleId: data.scheduleId, scheduledFor: data.scheduledFor, status: 'taken' });
   } else if (actionIdentifier === ACTION_SNOOZE) {
     const med = engine.get('medications', data.medicationId);
     if (!med) return;
     await Notifications.scheduleNotificationAsync({
-      identifier: `snooze:${data.scheduleId}:${Date.now()}`,
-      // Keep the original planned time so "taken" still records the right dose.
-      content: { ...doseContent(med, { id: data.scheduleId, time_of_day: data.time }, language) },
-      trigger: {
-        type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
-        seconds: 15 * 60,
-        ...(Platform.OS === 'android' ? { channelId: CHANNEL } : {})
-      }
+      identifier: `snooze:${doseLogId(data.medicationId, data.scheduledFor)}:${Date.now()}`,
+      content: doseContent(med, data.scheduleId, data.scheduledFor, language),
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 15 * 60, ...channel() }
     });
   }
 }

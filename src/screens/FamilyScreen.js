@@ -82,10 +82,10 @@ export default function FamilyScreen({ navigation }) {
     Share.share({ message: t(language, 'inviteShareMessage', { code, link }) });
   };
 
-  const toggleShare = async (l, value) => {
-    setState((s) => ({ ...s, myCaregivers: s.myCaregivers.map((x) => (x.id === l.id ? { ...x, share_readings: value } : x)) }));
+  const toggleLink = async (l, field, value) => {
+    setState((s) => ({ ...s, myCaregivers: s.myCaregivers.map((x) => (x.id === l.id ? { ...x, [field]: value } : x)) }));
     try {
-      await updateLink(l.id, { share_readings: value });
+      await updateLink(l.id, { [field]: value });
     } catch {
       Alert.alert(t(language, 'loadError'));
       load();
@@ -185,9 +185,21 @@ export default function FamilyScreen({ navigation }) {
                 <Text style={[type.body, { flex: 1 }]}>{t(language, 'shareReadings')}</Text>
                 <Switch
                   value={!!l.share_readings}
-                  onValueChange={(v) => toggleShare(l, v)}
+                  onValueChange={(v) => toggleLink(l, 'share_readings', v)}
                   trackColor={{ true: colors.green, false: colors.borderStrong }}
                   accessibilityLabel={`${t(language, 'shareReadings')}: ${nameOf(l)}`}
+                />
+              </View>
+              <View style={styles.settingRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={type.body}>{t(language, 'canManageMeds')}</Text>
+                  <Text style={type.label}>{t(language, 'canManageMedsSub')}</Text>
+                </View>
+                <Switch
+                  value={!!l.can_manage_meds}
+                  onValueChange={(v) => toggleLink(l, 'can_manage_meds', v)}
+                  trackColor={{ true: colors.green, false: colors.borderStrong }}
+                  accessibilityLabel={`${t(language, 'canManageMeds')}: ${nameOf(l)}`}
                 />
               </View>
             </View>
