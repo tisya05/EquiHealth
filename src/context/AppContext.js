@@ -7,7 +7,7 @@ import { toMs } from '../sync/engine';
 
 // App-wide settings (language, conditions, text size) and meal tracking.
 // Medicines, schedules and dose logs live in the synced tables (SessionContext
-// + src/features/meds); health readings move there in Phase 2.
+// + src/features/meds and src/features/health).
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -23,15 +23,12 @@ const STORAGE_KEYS = {
   illnesses: 'eh_illnesses',
   mealReminders: 'eh_meal_reminders',
   textScale: 'eh_text_scale',
-  metricLogs: 'eh_metric_logs',
   mealHistory: 'eh_meal_history',
   mealChecklist: 'eh_meal_checklist'
 };
 
 const AppContext = createContext(null);
 
-// New users start with no readings (no fake sample data).
-const defaultMetricLogs = { bloodPressure: [], bloodGlucose: [], cholesterol: [] };
 const defaultMealChecklist = { breakfast: false, lunch: false, dinner: false };
 const defaultMealReminders = {
   breakfast: { id: null, hour: 8, minute: 0 },
@@ -56,21 +53,19 @@ export function AppProvider({ children }) {
   const [mealReminders, setMealReminders] = useState(defaultMealReminders);
   const [textScale, setTextScale] = useState(1);
   const [accessibility, setAccessibility] = useState({ largeText: false, voiceAssist: false });
-  const [metricLogs, setMetricLogs] = useState(defaultMetricLogs);
   const [mealHistory, setMealHistory] = useState([]);
   const [mealChecklist, setMealChecklist] = useState(defaultMealChecklist);
   const [isReady, setIsReady] = useState(false);
 
   useEffect(() => {
     const init = async () => {
-      const [storedLanguage, storedIllnesses, legacyIllness, storedMealReminders, storedTextScale, storedMetricLogs, storedMealHistory, storedMealChecklist] =
+      const [storedLanguage, storedIllnesses, legacyIllness, storedMealReminders, storedTextScale, storedMealHistory, storedMealChecklist] =
         await Promise.all([
           AsyncStorage.getItem(STORAGE_KEYS.language),
           AsyncStorage.getItem(STORAGE_KEYS.illnesses),
           AsyncStorage.getItem('eh_illness'),
           AsyncStorage.getItem(STORAGE_KEYS.mealReminders),
           AsyncStorage.getItem(STORAGE_KEYS.textScale),
-          AsyncStorage.getItem(STORAGE_KEYS.metricLogs),
           AsyncStorage.getItem(STORAGE_KEYS.mealHistory),
           AsyncStorage.getItem(STORAGE_KEYS.mealChecklist)
         ]);
@@ -83,7 +78,6 @@ export function AppProvider({ children }) {
 
       setMealReminders(parseJSON(storedMealReminders, defaultMealReminders));
       setTextScale(Math.max(0.9, Math.min(1.4, Number(storedTextScale) || 1)));
-      setMetricLogs(parseJSON(storedMetricLogs, defaultMetricLogs));
       setMealHistory(parseJSON(storedMealHistory, []));
       setMealChecklist(parseJSON(storedMealChecklist, defaultMealChecklist));
 
@@ -184,17 +178,6 @@ export function AppProvider({ children }) {
     await AsyncStorage.setItem(STORAGE_KEYS.mealHistory, JSON.stringify(nextHistory));
   };
 
-  // ---- Readings (phone-only until Phase 2 moves them to synced tables) ----
-  const addMetricLog = async ({ metricKey, value, note }) => {
-    const cleanedValue = (value || '').trim();
-    if (!cleanedValue) return false;
-    const entry = { id: `${metricKey}_${Date.now()}`, value: cleanedValue, note: (note || '').trim(), createdAt: new Date().toISOString() };
-    const nextLogs = { ...metricLogs, [metricKey]: [entry, ...(metricLogs[metricKey] || [])] };
-    setMetricLogs(nextLogs);
-    await AsyncStorage.setItem(STORAGE_KEYS.metricLogs, JSON.stringify(nextLogs));
-    return true;
-  };
-
   // ---- Profile setup & settings -------------------------------------------
   // First-time setup after sign-up: pushes the language and conditions chosen
   // before signing in, plus name and text size, to the synced profile.
@@ -249,8 +232,6 @@ export function AppProvider({ children }) {
       mealChecklist,
       mealHistory,
       toggleMealTaken,
-      metricLogs,
-      addMetricLog,
       user,
       profile,
       updateDisplayName,
@@ -262,7 +243,7 @@ export function AppProvider({ children }) {
       isReady: isReady && sessionReady
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [language, selectedIllnesses, primaryIllness, mealReminders, mealChecklist, mealHistory, metricLogs, profile, authUser, engine, profileComplete, accessibility, textScale, isReady, sessionReady]
+    [language, selectedIllnesses, primaryIllness, mealReminders, mealChecklist, mealHistory, profile, authUser, engine, profileComplete, accessibility, textScale, isReady, sessionReady]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

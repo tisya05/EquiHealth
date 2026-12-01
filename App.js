@@ -24,7 +24,8 @@ import ReminderManager from './src/features/meds/ReminderManager';
 import MedicalAlertsScreen from './src/screens/MedicalAlertsScreen';
 import DietPlansScreen from './src/screens/DietPlansScreen';
 import DiseaseInfoScreen from './src/screens/DiseaseInfoScreen';
-import AllLogsScreen from './src/screens/AllLogsScreen';
+import HealthScreen from './src/screens/HealthScreen';
+import ReadingFormScreen from './src/screens/ReadingFormScreen';
 import AskScreen from './src/screens/AskScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
 import { t } from './src/i18n/translations';
@@ -85,7 +86,7 @@ function MainTabs() {
       />
       <Tab.Screen
         name="Health"
-        component={AllLogsScreen}
+        component={HealthScreen}
         options={{
           title: t(language, 'tabHealth'),
           tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart" color={color} size={size} />
@@ -159,6 +160,7 @@ function RootStack() {
           <Stack.Screen name="Ask" component={AskScreen} />
           <Stack.Screen name="MedicineForm" component={MedicineFormScreen} />
           <Stack.Screen name="MealReminders" component={MedicalAlertsScreen} />
+          <Stack.Screen name="ReadingForm" component={ReadingFormScreen} />
         </>
       )}
     </Stack.Navigator>

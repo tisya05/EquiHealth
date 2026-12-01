@@ -4,10 +4,11 @@ import * as Notifications from 'expo-notifications';
 import { useApp } from '../../context/AppContext';
 import { useSession, useTable } from '../../context/SessionContext';
 import { migrateLegacyMeds } from './migrateLegacy';
+import { migrateLegacyReadings } from '../health/migrateLegacy';
 import { handleDoseResponse, setupReminderChannel, syncDoseNotifications } from './reminders';
 
 // Invisible component (mounted once, while signed in) that:
-// - moves medicines from the old phone-only version into the account (once),
+// - moves medicines and readings from the old phone-only version into the account (once),
 // - keeps scheduled phone reminders matching the medicine list,
 // - records "Mark as taken" / handles "Remind in 15 min" from notifications,
 //   including the one that launched the app.
@@ -26,7 +27,7 @@ export default function ReminderManager() {
   useEffect(() => {
     if (!engine || !authUser || migrated.current) return;
     migrated.current = true;
-    migrateLegacyMeds(engine, authUser.id).catch(() => {
+    Promise.all([migrateLegacyMeds(engine, authUser.id), migrateLegacyReadings(engine, authUser.id)]).catch(() => {
       migrated.current = false;
     });
   }, [engine, authUser]);
