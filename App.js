@@ -28,6 +28,10 @@ import HealthScreen from './src/screens/HealthScreen';
 import ReadingFormScreen from './src/screens/ReadingFormScreen';
 import AskScreen from './src/screens/AskScreen';
 import SettingsScreen from './src/screens/SettingsScreen';
+import FamilyScreen from './src/screens/FamilyScreen';
+import JoinFamilyScreen from './src/screens/JoinFamilyScreen';
+import CaregiverPatientScreen from './src/screens/CaregiverPatientScreen';
+import * as ExpoLinking from 'expo-linking';
 import { t } from './src/i18n/translations';
 import { useApp } from './src/context/AppContext';
 import { colors, fonts, scale, spacing } from './src/theme';
@@ -92,13 +96,12 @@ function MainTabs() {
           tabBarIcon: ({ color, size }) => <Ionicons name="stats-chart" color={color} size={size} />
         }}
       />
-      {/* Phase 3 replaces this tab with Family; Settings then opens from the gear on Today. */}
       <Tab.Screen
-        name="Settings"
-        component={SettingsScreen}
+        name="Family"
+        component={FamilyScreen}
         options={{
-          title: t(language, 'tabSettings'),
-          tabBarIcon: ({ color, size }) => <Ionicons name="settings" color={color} size={size} />
+          title: t(language, 'tabFamily'),
+          tabBarIcon: ({ color, size }) => <Ionicons name="people" color={color} size={size} />
         }}
       />
     </Tab.Navigator>
@@ -161,12 +164,22 @@ function RootStack() {
           <Stack.Screen name="MedicineForm" component={MedicineFormScreen} />
           <Stack.Screen name="MealReminders" component={MedicalAlertsScreen} />
           <Stack.Screen name="ReadingForm" component={ReadingFormScreen} />
+          <Stack.Screen name="Settings" component={SettingsScreen} />
+          <Stack.Screen name="JoinFamily" component={JoinFamilyScreen} />
+          <Stack.Screen name="CaregiverPatient" component={CaregiverPatientScreen} />
         </>
       )}
     </Stack.Navigator>
     </>
   );
 }
+
+// Invite links: equihealth://invite/K7Q-4MP opens the join screen with the code
+// filled in (when signed in; otherwise the person types the code).
+const linking = {
+  prefixes: [ExpoLinking.createURL('/'), 'equihealth://'],
+  config: { screens: { JoinFamily: 'invite/:code' } }
+};
 
 export default function App() {
   const [fontsLoaded] = useFonts({
@@ -182,7 +195,7 @@ export default function App() {
     <SafeAreaProvider>
       <SessionProvider>
         <AppProvider>
-          <NavigationContainer>
+          <NavigationContainer linking={linking}>
             <StatusBar style="dark" />
             <RootStack />
           </NavigationContainer>

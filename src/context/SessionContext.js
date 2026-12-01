@@ -9,6 +9,7 @@ import { supabase } from '../services/supabaseClient';
 import { createSyncEngine } from '../sync/engine';
 import { makeNewId } from '../sync/ids';
 import { cancelDoseNotifications } from '../features/meds/reminders';
+import { unregisterPushToken } from '../features/family/push';
 
 const SessionContext = createContext(null);
 const newId = makeNewId(() => Crypto.randomUUID());
@@ -156,6 +157,7 @@ export function SessionProvider({ children }) {
       await e.clear();
     }
     await cancelDoseNotifications().catch(() => {});
+    await unregisterPushToken().catch(() => {});
     await supabase.auth.signOut({ scope: 'local' });
     return { pending: 0 };
   }, []);

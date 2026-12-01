@@ -82,7 +82,7 @@ export default function SettingsScreen({ navigation }) {
   };
 
   return (
-    <Screen safeTop title={t(langChoice, 'settingsTitle')} textScale={textScale}>
+    <Screen title={t(langChoice, 'settingsTitle')}>
       <Card tone="plain" style={styles.profileCard}>
         <View style={styles.avatar}>
           <Ionicons name="person" size={scale(24)} color={colors.blueText} />

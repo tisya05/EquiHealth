@@ -5,11 +5,13 @@ import { useApp } from '../../context/AppContext';
 import { useSession, useTable } from '../../context/SessionContext';
 import { migrateLegacyMeds } from './migrateLegacy';
 import { migrateLegacyReadings } from '../health/migrateLegacy';
+import { registerPushToken, setupCaregiverChannel } from '../family/push';
 import { handleDoseResponse, setupReminderChannel, syncDoseNotifications } from './reminders';
 
 // Invisible component (mounted once, while signed in) that:
 // - moves medicines and readings from the old phone-only version into the account (once),
 // - keeps scheduled phone reminders matching the medicine list,
+// - registers the phone for caregiver push alerts (Android),
 // - records "Mark as taken" / handles "Remind in 15 min" from notifications,
 //   including the one that launched the app.
 export default function ReminderManager() {
@@ -22,7 +24,13 @@ export default function ReminderManager() {
 
   useEffect(() => {
     setupReminderChannel(language).catch(() => {});
+    setupCaregiverChannel(language).catch(() => {});
   }, [language]);
+
+  // Android: register for caregiver alerts (no-op until the app has an EAS project id).
+  useEffect(() => {
+    if (authUser) registerPushToken(authUser.id).catch(() => {});
+  }, [authUser]);
 
   useEffect(() => {
     if (!engine || !authUser || migrated.current) return;

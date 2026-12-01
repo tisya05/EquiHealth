@@ -36,6 +36,16 @@ const defaultMealReminders = {
   dinner: { id: null, hour: 20, minute: 0 }
 };
 
+// The phone's IANA time zone, e.g. "America/New_York". The server uses the
+// patient's zone to know when a dose was due (caregiver alerts).
+const deviceTimeZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+  } catch {
+    return null;
+  }
+};
+
 const parseJSON = (value, fallback) => {
   if (!value) return fallback;
   try {
@@ -120,6 +130,13 @@ export function AppProvider({ children }) {
     return null;
   };
 
+  // Keep the profile's time zone matching this phone (travel, new phone).
+  useEffect(() => {
+    const tz = deviceTimeZone();
+    if (engine && profileComplete && tz && profile?.timezone !== tz) engine.save('profiles', { timezone: tz });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [engine, profileComplete, profile?.timezone]);
+
   const saveLanguage = async (lang) => {
     setLanguage(lang);
     await AsyncStorage.setItem(STORAGE_KEYS.language, lang);
@@ -191,7 +208,8 @@ export function AppProvider({ children }) {
         display_name: (name || '').trim(),
         language,
         conditions: selectedIllnesses,
-        text_scale: nextScale
+        text_scale: nextScale,
+        ...(deviceTimeZone() ? { timezone: deviceTimeZone() } : {})
       });
     }
   };
