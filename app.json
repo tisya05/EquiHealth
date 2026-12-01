@@ -22,6 +22,12 @@
       "expo-notifications",
       "expo-font",
       "expo-web-browser"
-    ]
+    ],
+    "owner": "gz444s-team",
+    "extra": {
+      "eas": {
+        "projectId": "5b405279-362e-4858-af05-e2e9cb2b7094"
+      }
+    }
   }
 }
