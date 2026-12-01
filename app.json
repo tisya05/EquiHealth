@@ -2,6 +2,7 @@
   "expo": {
     "name": "EquiHealth",
     "slug": "equihealth-mobile",
+    "scheme": "equihealth",
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -13,7 +14,11 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.equihealth.mobile"
     },
+    "android": {
+      "package": "com.equihealth.mobile"
+    },
     "plugins": [
+      "expo-dev-client",
       "expo-notifications",
       "expo-font"
     ]
