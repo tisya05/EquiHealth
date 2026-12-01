@@ -46,7 +46,6 @@ Only variables starting with `EXPO_PUBLIC_` reach the app, and anything in them 
 │   ├── services/          # Supabase client, auth and database helpers
 │   └── theme.js           # Colors, gradients and scaling
 ├── screens/               # SVG design mockups
-└── archive/voice/         # Parked voice feature (not bundled, see its README)
 ```
 
 ## ✨ Features
