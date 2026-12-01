@@ -2,6 +2,8 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 import { illnessData, sanitizeIllnesses } from '../data/illnessData';
+import { useProfile, useSession } from './SessionContext';
+import { toMs } from '../sync/engine';
 
 Notifications.setNotificationHandler({
   handleNotification: async () => ({
@@ -31,20 +33,8 @@ const STORAGE_KEYS = {
 
 const AppContext = createContext(null);
 
-const defaultMetricLogs = {
-  bloodPressure: [
-    { id: 'bp_1', value: '128/82', note: 'Last 7 days: stable', createdAt: new Date().toISOString() },
-    { id: 'bp_2', value: '132/84', note: 'Morning reading', createdAt: new Date(Date.now() - 86400000).toISOString() }
-  ],
-  bloodGlucose: [
-    { id: 'bg_1', value: '121 mg/dL', note: 'Fasting: in target range', createdAt: new Date().toISOString() },
-    { id: 'bg_2', value: '127 mg/dL', note: 'Before breakfast', createdAt: new Date(Date.now() - 86400000).toISOString() }
-  ],
-  cholesterol: [
-    { id: 'ch_1', value: 'LDL 95', note: 'Monthly update', createdAt: new Date().toISOString() },
-    { id: 'ch_2', value: 'LDL 101', note: 'Previous record', createdAt: new Date(Date.now() - 2592000000).toISOString() }
-  ]
-};
+// New users start with no readings (no fake sample data).
+const defaultMetricLogs = { bloodPressure: [], bloodGlucose: [], cholesterol: [] };
 
 const defaultMealChecklist = { breakfast: false, lunch: false, dinner: false };
 const defaultMealReminders = {
@@ -63,14 +53,14 @@ const parseJSON = (value, fallback) => {
 };
 
 export function AppProvider({ children }) {
+  const { engine, authUser, ready: sessionReady } = useSession();
+  const profile = useProfile();
   const [language, setLanguage] = useState('en');
   const [selectedIllnesses, setSelectedIllnesses] = useState(['hypertension']);
   const [selectedMedications, setSelectedMedications] = useState([]);
   const [customMedications, setCustomMedications] = useState([]);
   const [reminders, setReminders] = useState([]);
   const [mealReminders, setMealReminders] = useState(defaultMealReminders);
-  const [user, setUser] = useState(null);
-  const [profileComplete, setProfileComplete] = useState(false);
   const [textScale, setTextScale] = useState(1);
   const [accessibility, setAccessibility] = useState({ largeText: false, voiceAssist: false });
   const [metricLogs, setMetricLogs] = useState(defaultMetricLogs);
@@ -130,8 +120,6 @@ export function AppProvider({ children }) {
       setCustomMedications(parseJSON(storedCustomMedications, []));
       setReminders(parseJSON(storedReminders, []));
       setMealReminders(parseJSON(storedMealReminders, defaultMealReminders));
-      setUser(parseJSON(storedUser, null));
-      setProfileComplete(storedProfileComplete === 'true');
       setTextScale(Math.max(0.9, Math.min(1.4, Number(storedTextScale) || 1)));
       setMetricLogs(parseJSON(storedMetricLogs, defaultMetricLogs));
       setMedicationHistory(parseJSON(storedMedicationHistory, []));
@@ -156,6 +144,37 @@ export function AppProvider({ children }) {
 
   const primaryIllness = selectedIllnesses[0] || 'hypertension';
 
+  // ---- Synced profile <-> local settings ---------------------------------
+  // A profile counts as set up once it has been edited after the server created
+  // it (ProfileSetup saves it). A returning user on a new phone skips setup.
+  const profileComplete = !!profile && toMs(profile.updated_at) > toMs(profile.created_at);
+  const user = authUser ? { name: profile?.display_name || '', email: authUser.email } : null;
+
+  // Server/other-device changes to the profile flow into local settings.
+  useEffect(() => {
+    if (!profileComplete) return;
+    if (profile.language && profile.language !== language) {
+      setLanguage(profile.language);
+      AsyncStorage.setItem(STORAGE_KEYS.language, profile.language);
+    }
+    const scaleFromProfile = Number(profile.text_scale) || 1;
+    if (scaleFromProfile !== textScale) {
+      setTextScale(scaleFromProfile);
+      AsyncStorage.setItem(STORAGE_KEYS.textScale, String(scaleFromProfile));
+    }
+    const conds = sanitizeIllnesses(profile.conditions);
+    if (conds.length && JSON.stringify(conds) !== JSON.stringify(selectedIllnesses)) {
+      setSelectedIllnesses(conds);
+      AsyncStorage.setItem(STORAGE_KEYS.illnesses, JSON.stringify(conds));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.updated_at, profileComplete]);
+
+  const saveProfile = (fields) => {
+    if (engine && profileComplete) return engine.save('profiles', fields);
+    return null;
+  };
+
   const autoMedications = useMemo(() => {
     const meds = selectedIllnesses.flatMap((key) => illnessData[key]?.medications?.[language] || []);
     return Array.from(new Set(meds));
@@ -177,6 +196,7 @@ export function AppProvider({ children }) {
   const saveLanguage = async (lang) => {
     setLanguage(lang);
     await AsyncStorage.setItem(STORAGE_KEYS.language, lang);
+    await saveProfile({ language: lang });
   };
 
   const saveIllnesses = async (illnesses) => {
@@ -184,6 +204,7 @@ export function AppProvider({ children }) {
     const next = cleaned.length ? cleaned : ['hypertension'];
     setSelectedIllnesses(next);
     await AsyncStorage.setItem(STORAGE_KEYS.illnesses, JSON.stringify(next));
+    await saveProfile({ conditions: next });
   };
 
   const toggleIllness = async (illnessKey) => {
@@ -400,30 +421,21 @@ export function AppProvider({ children }) {
     return true;
   };
 
-  const saveUserAuth = async ({ name, phone }) => {
-    const nextUser = { ...(user || {}), name, phone };
-    setUser(nextUser);
-    await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(nextUser));
-  };
-
-  const completeProfileSetup = async ({ age, largeText, voiceAssist }) => {
-    const nextUser = {
-      ...(user || {}),
-      age,
-      accessibility: { largeText: !!largeText, voiceAssist: !!voiceAssist }
-    };
-
+  // First-time setup after sign-up: pushes the language and conditions chosen
+  // before signing in, plus name and text size, to the synced profile.
+  const completeProfileSetup = async ({ name, largeText }) => {
     const nextScale = largeText ? 1.14 : textScale;
-    setUser(nextUser);
-    setAccessibility(nextUser.accessibility);
-    setProfileComplete(true);
     setTextScale(nextScale);
-
-    await Promise.all([
-      AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(nextUser)),
-      AsyncStorage.setItem(STORAGE_KEYS.profileComplete, 'true'),
-      AsyncStorage.setItem(STORAGE_KEYS.textScale, String(nextScale))
-    ]);
+    setAccessibility({ largeText: !!largeText, voiceAssist: false });
+    await AsyncStorage.setItem(STORAGE_KEYS.textScale, String(nextScale));
+    if (engine) {
+      await engine.save('profiles', {
+        display_name: (name || '').trim(),
+        language,
+        conditions: selectedIllnesses,
+        text_scale: nextScale
+      });
+    }
   };
 
   const updateSettings = async ({ lang, illnessKeys, textScaleValue }) => {
@@ -444,13 +456,11 @@ export function AppProvider({ children }) {
     setTextScale(nextScale);
     await AsyncStorage.setItem(STORAGE_KEYS.textScale, String(nextScale));
 
-    const nextAccessibility = { ...(user?.accessibility || {}), largeText: nextScale > 1.05, voiceAssist: false };
-    const nextUser = { ...(user || {}), accessibility: nextAccessibility };
-
-    setAccessibility(nextAccessibility);
-    setUser(nextUser);
-    await AsyncStorage.setItem(STORAGE_KEYS.user, JSON.stringify(nextUser));
+    setAccessibility({ largeText: nextScale > 1.05, voiceAssist: false });
+    await saveProfile({ language: nextLang, conditions: nextIllnesses, text_scale: nextScale });
   };
+
+  const updateDisplayName = async (name) => saveProfile({ display_name: (name || '').trim() });
 
   const medicationTotal = selectedMedications.length;
   const medicationTaken = selectedMedications.filter((med) => !!medicationChecklist[med]).length;
@@ -491,13 +501,13 @@ export function AppProvider({ children }) {
       medicationTotal,
       medicationTaken,
       user,
-      saveUserAuth,
+      updateDisplayName,
       profileComplete,
       completeProfileSetup,
       accessibility,
       textScale,
       updateSettings,
-      isReady
+      isReady: isReady && sessionReady
     }),
     [
       language,
@@ -514,11 +524,14 @@ export function AppProvider({ children }) {
       mealChecklist,
       medicationTotal,
       medicationTaken,
-      user,
+      profile,
+      authUser,
+      engine,
       profileComplete,
       accessibility,
       textScale,
-      isReady
+      isReady,
+      sessionReady
     ]
   );
 

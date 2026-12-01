@@ -9,7 +9,7 @@ import { Button, Card, Chip, Screen, SectionTitle, useType } from '../components
 
 export default function LanguageScreen({ navigation }) {
   const type = useType();
-  const { language, saveLanguage, saveIllnesses, selectedIllnesses, isReady, user, profileComplete, textScale } = useApp();
+  const { language, saveLanguage, saveIllnesses, selectedIllnesses, isReady, textScale } = useApp();
   const [choice, setChoice] = useState(language || 'en');
   const [illnessChoice, setIllnessChoice] = useState(selectedIllnesses || ['hypertension']);
 
@@ -31,18 +31,12 @@ export default function LanguageScreen({ navigation }) {
     setIllnessChoice([...illnessChoice, illnessKey]);
   };
 
+  // Shown only when signed out; choices are saved locally and copied to the
+  // synced profile during setup after sign-up.
   const proceed = async () => {
     await saveLanguage(choice);
     await saveIllnesses(illnessChoice);
-    if (!user?.name || !user?.phone) {
-      navigation.replace('Auth');
-      return;
-    }
-    if (!profileComplete) {
-      navigation.replace('ProfileSetup');
-      return;
-    }
-    navigation.replace('MainTabs');
+    navigation.navigate('SignIn');
   };
 
   return (

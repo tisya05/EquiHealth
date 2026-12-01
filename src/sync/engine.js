@@ -26,7 +26,10 @@ const TABLE_ORDER = Object.keys(TABLES);
 const PAGE = 500;
 const MAX_ATTEMPTS = 5;
 
-const ms = (iso) => (iso ? Date.parse(iso) : 0);
+// Postgres sends microseconds ("...:00.123456+00:00"); trim to milliseconds so
+// every JS engine (including Hermes) parses it the same way.
+export const toMs = (iso) => (iso ? Date.parse(String(iso).replace(/(\.\d{3})\d+/, '$1')) : 0);
+const ms = toMs;
 
 // Network/auth failures are retried later; anything else (e.g. a check
 // constraint) is a bad row that would block the queue forever.
