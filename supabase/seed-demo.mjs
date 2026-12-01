@@ -28,8 +28,8 @@ if (remote) {
 const TZ = process.env.DEMO_TZ || Intl.DateTimeFormat().resolvedOptions().timeZone;
 process.env.TZ = TZ; // local-date math below happens in the demo time zone
 const PASSWORD = process.env.DEMO_PASSWORD || 'EquiHealthDemo1';
-const PATIENT = { email: 'demo.patient@equihealth.app', name: 'Asha Sharma' };
-const CAREGIVER = { email: 'demo.caregiver@equihealth.app', name: 'Ravi Sharma' };
+const PATIENT = { email: 'demo.patient@example.com', name: 'Asha Sharma' };
+const CAREGIVER = { email: 'demo.caregiver@example.com', name: 'Ravi Sharma' };
 
 const admin = createClient(URL, SECRET, { auth: { persistSession: false } });
 const DAY = 86400000;
