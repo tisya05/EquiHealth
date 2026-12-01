@@ -363,7 +363,12 @@ export const translations = {
     tagLowSugar: 'Low sugar',
     tagHighFiber: 'High fibre',
     tagVegetarian: 'Vegetarian',
-    andWord: 'and'
+    andWord: 'and',
+    bpCategoriesTitle: 'Blood pressure categories',
+    yourLatestReading: 'Your latest reading: {value}',
+    sourcesTitle: 'Sources',
+    haveQuestion: 'Have a question?',
+    askOrDoctor: 'Ask EquiHealth, or ask your doctor or pharmacist.'
   },
   hi: {
     appName: 'इक्वीहेल्थ',
@@ -729,7 +734,12 @@ export const translations = {
     tagLowSugar: 'कम शुगर',
     tagHighFiber: 'ज़्यादा फाइबर',
     tagVegetarian: 'शाकाहारी',
-    andWord: 'और'
+    andWord: 'और',
+    bpCategoriesTitle: 'रक्तचाप की श्रेणियां',
+    yourLatestReading: 'आपकी आखिरी रीडिंग: {value}',
+    sourcesTitle: 'स्रोत',
+    haveQuestion: 'कोई सवाल है?',
+    askOrDoctor: 'इक्वीहेल्थ से पूछें, या अपने डॉक्टर या फार्मासिस्ट से।'
   }
 };
 

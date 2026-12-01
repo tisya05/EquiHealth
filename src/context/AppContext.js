@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
-import { illnessData, sanitizeIllnesses } from '../data/illnessData';
+import { sanitizeIllnesses } from '../data/illnessData';
 import { useProfile, useSession } from './SessionContext';
 import { toMs } from '../sync/engine';
 
@@ -173,7 +173,6 @@ export function AppProvider({ children }) {
     await saveIllnesses([illnessKey, ...rest]);
   };
 
-  const getInfoCard = (lang) => illnessData[primaryIllness]?.infoCard?.[lang] || null;
 
   // ---- Meals (Phase 4 will rework these) ---------------------------------
   const updateMealReminder = async ({ mealKey, hour, minute, langText }) => {
@@ -269,7 +268,6 @@ export function AppProvider({ children }) {
       saveIllnesses,
       toggleIllness,
       setPrimaryIllness,
-      getInfoCard,
       mealReminders,
       updateMealReminder,
       mealChecklist: todaysMealChecklist,
