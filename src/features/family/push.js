@@ -10,8 +10,11 @@ import { t } from '../../i18n/translations';
 
 const TOKEN_KEY = 'eh:pushToken';
 
+// Expo Go can't receive push on Android (SDK 53+); local reminders still work.
+const inExpoGo = Constants.executionEnvironment === 'storeClient';
+
 export const pushSupported = () =>
-  Platform.OS === 'android' && !!(Constants.expoConfig?.extra?.eas?.projectId || Constants.easConfig?.projectId);
+  Platform.OS === 'android' && !inExpoGo && !!(Constants.expoConfig?.extra?.eas?.projectId || Constants.easConfig?.projectId);
 
 export async function setupCaregiverChannel(language) {
   if (Platform.OS !== 'android') return;

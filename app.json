@@ -18,7 +18,8 @@
       }
     },
     "android": {
-      "package": "com.equihealth.mobile"
+      "package": "com.equihealth.mobile",
+      "googleServicesFile": "./google-services.json"
     },
     "plugins": [
       "expo-dev-client",
