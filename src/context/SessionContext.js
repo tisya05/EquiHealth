@@ -18,6 +18,30 @@ const SYNC_EVERY_MS = 60000;
 // Lets the Google sign-in browser hand control back to the app cleanly.
 WebBrowser.maybeCompleteAuthSession();
 
+// A stalled request must not leave the sign-in spinner running forever.
+// Resolves to { data, error } like the Supabase calls, logging failures so
+// they show in the Expo terminal.
+const AUTH_TIMEOUT_MS = 20000;
+async function withTimeout(promise, label) {
+  let timer;
+  const timeout = new Promise((resolve) => {
+    timer = setTimeout(
+      () => resolve({ data: {}, error: { name: 'AuthRetryableFetchError', message: `${label} timed out (network)` } }),
+      AUTH_TIMEOUT_MS
+    );
+  });
+  try {
+    const res = await Promise.race([
+      promise.catch((e) => ({ data: {}, error: { name: e?.name, message: e?.message || String(e) } })),
+      timeout
+    ]);
+    if (res.error) console.warn(`[auth] ${label} failed:`, res.error.name, res.error.message, `(${process.env.EXPO_PUBLIC_SUPABASE_URL || 'no Supabase URL set'})`);
+    return res;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Which sign-in providers the Supabase project has switched on.
 async function fetchEnabledProviders() {
   try {
@@ -107,16 +131,19 @@ export function SessionProvider({ children }) {
   }, []);
 
   const signInWithEmail = useCallback(async (email, password) => {
-    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    const { error } = await withTimeout(supabase.auth.signInWithPassword({ email: email.trim(), password }), 'sign in');
     return { error };
   }, []);
 
   const signUpWithEmail = useCallback(async (email, password, fullName) => {
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: { data: { full_name: (fullName || '').trim() } }
-    });
+    const { data, error } = await withTimeout(
+      supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { data: { full_name: (fullName || '').trim() } }
+      }),
+      'sign up'
+    );
     // No session back = the project requires email confirmation first.
     return { error, needsConfirmation: !error && !data.session };
   }, []);
